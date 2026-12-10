@@ -12,6 +12,7 @@ import '../core/capture.dart';
 import '../core/constants.dart';
 import '../core/format.dart';
 import '../core/links.dart';
+import '../core/route_planner.dart';
 import '../core/schedule.dart';
 import '../models/expense.dart';
 import '../models/gala.dart';
@@ -133,9 +134,9 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
   );
 
   List<String> guestNames() => [
-        for (final person in widget.people)
-          if (gala.participantIds.contains(person.id)) person.name,
-      ];
+    for (final person in widget.people)
+      if (gala.participantIds.contains(person.id)) person.name,
+  ];
 
   /// Opens the phone's own "new event" screen, pre-filled, so the person only
   /// taps Save. Nothing is written to a file or shared.
@@ -158,6 +159,44 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
     } on Exception catch (e) {
       debugPrint('[Outly] add to calendar failed: $e');
       message('Unable to open your calendar.');
+    }
+  }
+
+  /// Share sheet for friends: a short invite message plus an .ics file, so
+  /// anyone who receives it can add the gala to their own calendar.
+  Future<void> shareWithFriends() async {
+    try {
+      final guests = guestNames();
+      final ics = galaToIcs(gala, guests: guests);
+      final when = gala.isMultiDay
+          ? '${longDateRange(gala.date, gala.endDate)} · ${gala.dayCount} days'
+          : longDate(gala.date);
+      final stops = [
+        for (final stop in gala.places)
+          if (stop.name.trim().isNotEmpty) stop.name.trim(),
+      ];
+      await SharePlus.instance.share(
+        ShareParams(
+          subject: gala.name,
+          text: [
+            "You're invited: ${gala.name}",
+            when,
+            if (stops.isNotEmpty) stops.join(' → '),
+            'Open the attached file to add it to your calendar.',
+          ].join('\n'),
+          files: [
+            XFile.fromData(
+              Uint8List.fromList(utf8.encode(ics)),
+              mimeType: 'text/calendar',
+              name:
+                  '${planFileName(gala.name).replaceAll(RegExp(r'\.\w+$'), '')}.ics',
+            ),
+          ],
+        ),
+      );
+    } on Exception catch (e) {
+      debugPrint('[Outly] share with friends failed: $e');
+      message('Unable to share with friends.');
     }
   }
 
@@ -228,6 +267,17 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
             headerCard(),
             GroupQuickActions(galaId: gala.id, onOpen: openGroup),
             section('Locations', locationWidgets(), icon: Icons.place_outlined),
+            section('Nearby local spots', [
+              NearbySection(
+                api: widget.api,
+                latitude: gala.places.isEmpty ? 0 : gala.places.first.latitude,
+                longitude: gala.places.isEmpty
+                    ? 0
+                    : gala.places.first.longitude,
+                onAdd: addNearby,
+                isAdded: isAdded,
+              ),
+            ], icon: Icons.storefront_outlined),
             if (gala.plan.trim().isNotEmpty)
               section('Plan', [
                 Card(
@@ -331,6 +381,18 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
     await widget.onSave(updated);
   }
 
+  /// Reorders the untimed stops with A* so the trip covers the least distance.
+  Future<void> optimizeRoute() async {
+    final plan = optimizeStops(gala.places, gala.date);
+    if (!plan.improved) {
+      message('Already the shortest route.');
+      return;
+    }
+    await apply(gala.copyWith(locations: plan.stops));
+    if (!mounted) return;
+    message('Saved ${plan.savedKm.toStringAsFixed(1)} km');
+  }
+
   String nameOf(String id) {
     // Older galas may still reference the host.
     if (id == hostId) return myName;
@@ -387,9 +449,13 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
     final transfers = settle(balances(gala.expenses));
     buffer
       ..writeln()
-      ..writeln(transfers.isEmpty ? 'Everyone is settled up.' : 'Who owes who:');
+      ..writeln(
+        transfers.isEmpty ? 'Everyone is settled up.' : 'Who owes who:',
+      );
     for (final t in transfers) {
-      buffer.writeln('• ${nameOf(t.from)} owes ${nameOf(t.to)} ${money(t.amount)}');
+      buffer.writeln(
+        '• ${nameOf(t.from)} owes ${nameOf(t.to)} ${money(t.amount)}',
+      );
     }
     return buffer.toString().trimRight();
   }
@@ -444,10 +510,7 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
         const SizedBox(height: 12),
         Text(
           'Total ${money(total)}',
-          style: const TextStyle(
-            fontWeight: FontWeight.w800,
-            fontSize: 16,
-          ),
+          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
         ),
       ],
       if (expenses.isNotEmpty) ...[
@@ -661,7 +724,9 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
   List<Widget> locationWidgets() {
     final places = gala.places;
     if (places.isEmpty) {
-      return const [MessageCard('No location set yet. Tap the pencil to add one.')];
+      return const [
+        MessageCard('No location set yet. Tap the pencil to add one.'),
+      ];
     }
     final points = places
         .map((place) => LatLng(place.latitude, place.longitude))
@@ -755,6 +820,15 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
       ),
       ),
       const SizedBox(height: 10),
+      if (places.length >= 3)
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton.icon(
+            onPressed: optimizeRoute,
+            icon: const Icon(Icons.route_outlined),
+            label: const Text('Optimize route'),
+          ),
+        ),
       Card(
         child: Column(
           children: [
