@@ -4,6 +4,7 @@ import '../models/cloud_models.dart';
 import '../services/cloud.dart';
 import '../theme/app_theme.dart';
 import '../widgets/auth_form.dart';
+import '../widgets/duo.dart';
 
 String _clock(DateTime t) =>
     '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
@@ -128,13 +129,25 @@ class _GroupChatTabState extends State<GroupChatTab> {
               final messages = snap.data!;
               if (messages.isEmpty) {
                 return Center(
-                  child: Padding(
+                  child: SingleChildScrollView(
                     padding: const EdgeInsets.all(32),
-                    child: Text(
-                      canPost
-                          ? 'No messages yet. Say hi to the group!'
-                          : 'No messages yet.',
-                      style: TextStyle(color: context.muted),
+                    child: Column(
+                      children: [
+                        DuoBob(
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(28),
+                            child: Image.asset('assets/logo.png', width: 110, height: 110),
+                          ),
+                        ),
+                        const SizedBox(height: 18),
+                        Text(
+                          canPost
+                              ? 'No messages yet. Say hi to the group!'
+                              : 'No messages yet.',
+                          textAlign: TextAlign.center,
+                          style: duoText(size: 17, color: context.duo.muted),
+                        ),
+                      ],
                     ),
                   ),
                 );
@@ -164,7 +177,7 @@ class _GroupChatTabState extends State<GroupChatTab> {
         ),
         if (canPost)
           SizedBox(
-            height: 40,
+            height: 52,
             child: ListView(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -172,9 +185,13 @@ class _GroupChatTabState extends State<GroupChatTab> {
                 for (final text in quickReplies)
                   Padding(
                     padding: const EdgeInsets.only(right: 8),
-                    child: ActionChip(
-                      label: Text(text),
-                      onPressed: sending ? null : () => sendQuick(text),
+                    child: DuoChoice(
+                      label: text,
+                      dense: true,
+                      selected: false,
+                      onTap: () {
+                        if (!sending) sendQuick(text);
+                      },
                     ),
                   ),
               ],
@@ -194,18 +211,24 @@ class _GroupChatTabState extends State<GroupChatTab> {
                       maxLines: 4,
                       maxLength: 1000,
                       textCapitalization: TextCapitalization.sentences,
-                      decoration: const InputDecoration(
-                        hintText: 'Message the group',
-                        counterText: '',
-                        contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                      ),
+                      style: duoFieldStyle(context),
+                      decoration: duoInput(context, label: 'Message the group')
+                          .copyWith(counterText: ''),
                     ),
                   ),
                   const SizedBox(width: 8),
-                  IconButton.filled(
-                    tooltip: 'Send',
-                    onPressed: sending ? null : send,
-                    icon: const Icon(Icons.send_rounded),
+                  Tooltip(
+                    message: 'Send',
+                    child: DuoSurface(
+                      color: context.brandColor,
+                      borderColor: context.brandColor,
+                      lipColor: duoShade(context.brandColor),
+                      padding: const EdgeInsets.all(13),
+                      onTap: () {
+                        if (!sending) send();
+                      },
+                      child: const Icon(Icons.send_rounded, color: Colors.white),
+                    ),
                   ),
                 ],
               ),
@@ -249,7 +272,8 @@ class _Bubble extends StatelessWidget {
         constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.72),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
-          color: mine ? context.brandColor : context.soft,
+          color: mine ? context.brandColor : context.duo.card,
+          border: mine ? null : Border.all(color: context.duo.border, width: 2),
           borderRadius: BorderRadius.only(
             topLeft: const Radius.circular(16),
             topRight: const Radius.circular(16),
@@ -274,8 +298,8 @@ class _Bubble extends StatelessWidget {
               ),
             Text(
               message.text,
-              style: TextStyle(
-                color: mine ? context.onBrand : Theme.of(context).colorScheme.onSurface,
+              style: duoText(
+                color: mine ? context.onBrand : context.duo.text,
                 height: 1.3,
               ),
             ),
