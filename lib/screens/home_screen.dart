@@ -922,7 +922,6 @@ class _HomeScreenState extends State<HomeScreen> {
             Expanded(
               child: DuoButton(
                 label: 'View plan',
-                icon: Icons.arrow_forward_rounded,
                 kind: DuoButtonKind.onColor,
                 expand: true,
                 onPressed: () => openDetail(next),

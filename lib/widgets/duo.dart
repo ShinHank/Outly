@@ -297,8 +297,10 @@ class DuoButton extends StatelessWidget {
       depth: dense ? 3 : 4,
       sound: sound,
       onTap: onPressed,
+      // Buttons that share a row get less side padding so the label keeps
+      // its full size instead of being scaled down to fit.
       padding: EdgeInsets.symmetric(
-        horizontal: dense ? 14 : 22,
+        horizontal: expand ? 10 : (dense ? 14 : 22),
         vertical: dense ? 10 : 14,
       ),
       child: expand
