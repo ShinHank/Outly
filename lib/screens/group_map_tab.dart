@@ -5,10 +5,12 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../core/constants.dart';
 import '../core/geo.dart';
+import '../models/avatar.dart';
 import '../models/cloud_models.dart';
 import '../services/cloud.dart';
 import '../services/location_sharing.dart';
 import '../theme/app_theme.dart';
+import '../widgets/auth_form.dart';
 
 String _ago(DateTime t) {
   final d = DateTime.now().difference(t);
@@ -215,7 +217,16 @@ class _GroupMapTabState extends State<GroupMapTab> {
                                     child: Container(
                                       alignment: Alignment.center,
                                       decoration: BoxDecoration(
-                                        color: Color(l.colorValue),
+                                        color: avatarColor(l.colorValue),
+                                        image: avatarAsset(l.colorValue) == null
+                                            ? null
+                                            : DecorationImage(
+                                                image: avatarImage(
+                                                  avatarAsset(l.colorValue)!,
+                                                  width: 128,
+                                                ),
+                                                fit: BoxFit.cover,
+                                              ),
                                         shape: BoxShape.circle,
                                         border: Border.all(
                                           color: Colors.white,
@@ -225,7 +236,9 @@ class _GroupMapTabState extends State<GroupMapTab> {
                                           BoxShadow(blurRadius: 4, color: Colors.black38),
                                         ],
                                       ),
-                                      child: Text(
+                                      child: avatarAsset(l.colorValue) != null
+                                          ? null
+                                          : Text(
                                         l.name.isEmpty ? '?' : l.name[0].toUpperCase(),
                                         style: const TextStyle(
                                           color: Colors.white,
@@ -287,13 +300,10 @@ class _GroupMapTabState extends State<GroupMapTab> {
                         for (final l in people)
                           ListTile(
                             dense: true,
-                            leading: CircleAvatar(
+                            leading: Avatar(
+                              name: l.name,
+                              colorValue: l.colorValue,
                               radius: 16,
-                              backgroundColor: Color(l.colorValue),
-                              child: Text(
-                                l.name.isEmpty ? '?' : l.name[0].toUpperCase(),
-                                style: const TextStyle(color: Colors.white),
-                              ),
                             ),
                             title: Text(
                               l.uid == me ? '${l.name} (you)' : l.name,

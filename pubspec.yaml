@@ -76,6 +76,7 @@ flutter:
     - assets/insights.json
     - assets/sounds/
     - assets/logo.png
+    - assets/avatars/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

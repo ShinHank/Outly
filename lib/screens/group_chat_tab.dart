@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../models/avatar.dart';
 import '../models/cloud_models.dart';
 import '../services/cloud.dart';
 import '../theme/app_theme.dart';
@@ -292,7 +293,7 @@ class _Bubble extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w800,
-                    color: Color(colorValue),
+                    color: avatarColor(colorValue),
                   ),
                 ),
               ),

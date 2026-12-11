@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../models/avatar.dart';
 import '../models/cloud_models.dart';
 import '../services/cloud.dart';
 import '../services/location_sharing.dart';
@@ -200,7 +201,8 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final duo = context.duo;
-    final color = Color(colorValue);
+    final color = avatarColor(colorValue);
+    final asset = avatarAsset(colorValue);
     return Column(
       children: [
         Container(
@@ -209,6 +211,12 @@ class _Header extends StatelessWidget {
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: color,
+            image: asset == null
+                ? null
+                : DecorationImage(
+                    image: avatarImage(asset, width: 320),
+                    fit: BoxFit.cover,
+                  ),
             shape: BoxShape.circle,
             border: Border.all(color: duo.bg, width: 5),
             boxShadow: [
@@ -218,14 +226,16 @@ class _Header extends StatelessWidget {
               ),
             ],
           ),
-          child: Text(
-            name.trim().isEmpty ? '?' : name.trim()[0].toUpperCase(),
-            style: duoText(
-              size: 48,
-              weight: FontWeight.w900,
-              color: Colors.white,
-            ),
-          ),
+          child: asset != null
+              ? null
+              : Text(
+                  name.trim().isEmpty ? '?' : name.trim()[0].toUpperCase(),
+                  style: duoText(
+                    size: 48,
+                    weight: FontWeight.w900,
+                    color: Colors.white,
+                  ),
+                ),
         ),
         const SizedBox(height: 18),
         Text(
@@ -512,6 +522,66 @@ class _ProfileDialogState extends State<_ProfileDialog> {
     super.dispose();
   }
 
+  void choose(int value) {
+    HapticFeedback.selectionClick();
+    Sfx.instance.play(Sound.select);
+    setState(() => color = value);
+  }
+
+  /// One picture to pick from, with a ring and a tick when chosen.
+  Widget pictureTile(int index) {
+    final duo = context.duo;
+    final value = pictureValue(index);
+    final selected = color == value;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: 'Profile picture ${index + 1}',
+      child: GestureDetector(
+        onTap: () => choose(value),
+        child: AnimatedScale(
+          scale: selected ? 1.08 : 1,
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutBack,
+          child: Container(
+            width: 46,
+            height: 46,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: avatarColor(value),
+              image: DecorationImage(
+                image: avatarImage(avatarPictures[index], width: 160),
+                fit: BoxFit.cover,
+              ),
+              border: Border.all(
+                color: selected ? duo.text : Colors.transparent,
+                width: 3,
+              ),
+            ),
+            child: selected
+                ? Align(
+                    alignment: Alignment.bottomRight,
+                    child: Container(
+                      width: 18,
+                      height: 18,
+                      decoration: BoxDecoration(
+                        color: duo.text,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        Icons.check_rounded,
+                        size: 14,
+                        color: duo.bg,
+                      ),
+                    ),
+                  )
+                : null,
+          ),
+        ),
+      ),
+    );
+  }
+
   void save() {
     if (name.text.trim().isEmpty) {
       setState(() => nameError = 'Enter a name');
@@ -527,6 +597,7 @@ class _ProfileDialogState extends State<_ProfileDialog> {
   Widget build(BuildContext context) {
     final duo = context.duo;
     return AlertDialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
       title: Text(
         'Edit profile',
         style: duoText(size: 22, weight: FontWeight.w900, color: duo.text),
@@ -537,6 +608,18 @@ class _ProfileDialogState extends State<_ProfileDialog> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const SizedBox(height: 4),
+            // Live preview of the chosen picture or colour.
+            Center(
+              child: ListenableBuilder(
+                listenable: name,
+                builder: (context, _) => Avatar(
+                  name: name.text,
+                  colorValue: color,
+                  radius: 38,
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
             TextField(
               controller: name,
               textCapitalization: TextCapitalization.words,
@@ -557,6 +640,24 @@ class _ProfileDialogState extends State<_ProfileDialog> {
             ),
             const SizedBox(height: 8),
             Text(
+              'PICTURE',
+              style: duoText(
+                size: 13,
+                weight: FontWeight.w900,
+                color: duo.muted,
+                letterSpacing: 1.2,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 10,
+              children: [
+                for (var i = 0; i < avatarPictures.length; i++) pictureTile(i),
+              ],
+            ),
+            const SizedBox(height: 18),
+            Text(
               'COLOUR',
               style: duoText(
                 size: 13,
@@ -572,11 +673,7 @@ class _ProfileDialogState extends State<_ProfileDialog> {
               children: [
                 for (final value in avatarColors)
                   GestureDetector(
-                    onTap: () {
-                      HapticFeedback.selectionClick();
-                      Sfx.instance.play(Sound.select);
-                      setState(() => color = value);
-                    },
+                    onTap: () => choose(value),
                     child: AnimatedScale(
                       scale: color == value ? 1.12 : 1,
                       duration: const Duration(milliseconds: 220),

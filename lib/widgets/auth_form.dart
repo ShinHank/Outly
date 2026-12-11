@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../models/avatar.dart';
 import '../services/cloud.dart';
 import '../theme/app_theme.dart';
 import '../services/sfx.dart';
@@ -244,7 +245,8 @@ class _AuthFormState extends State<AuthForm> {
   }
 }
 
-/// Round avatar with the person's initial on their chosen colour.
+/// Round avatar: the person's chosen picture, or their initial on their
+/// chosen colour.
 class Avatar extends StatelessWidget {
   const Avatar({
     super.key,
@@ -257,16 +259,22 @@ class Avatar extends StatelessWidget {
   final double radius;
 
   @override
-  Widget build(BuildContext context) => CircleAvatar(
-    radius: radius,
-    backgroundColor: Color(colorValue),
-    child: Text(
-      name.trim().isEmpty ? '?' : name.trim()[0].toUpperCase(),
-      style: TextStyle(
-        color: Colors.white,
-        fontWeight: FontWeight.bold,
-        fontSize: radius * 0.85,
-      ),
-    ),
-  );
+  Widget build(BuildContext context) {
+    final asset = avatarAsset(colorValue);
+    return CircleAvatar(
+      radius: radius,
+      backgroundColor: avatarColor(colorValue),
+      foregroundImage: asset == null ? null : avatarImage(asset),
+      child: asset != null
+          ? null
+          : Text(
+              name.trim().isEmpty ? '?' : name.trim()[0].toUpperCase(),
+              style: TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+                fontSize: radius * 0.85,
+              ),
+            ),
+    );
+  }
 }
