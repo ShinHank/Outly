@@ -246,7 +246,7 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
         title: Text(
           gala.name,
           maxLines: 1,
-          overflow: TextOverflow.fade,
+          overflow: TextOverflow.ellipsis,
           style: duoText(size: 20, weight: FontWeight.w900),
         ),
         actions: [
@@ -630,7 +630,7 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
                     Text(
                       e.title,
                       maxLines: 1,
-                      overflow: TextOverflow.fade,
+                      overflow: TextOverflow.ellipsis,
                       style: duoText(
                         size: 16,
                         weight: FontWeight.w800,
@@ -641,7 +641,7 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
                     Text(
                       '${nameOf(e.paidBy)} paid · ÷ $ways',
                       maxLines: 1,
-                      overflow: TextOverflow.fade,
+                      overflow: TextOverflow.ellipsis,
                       style: duoText(
                         size: 13,
                         weight: FontWeight.w600,
@@ -1462,7 +1462,7 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
                 Text(
                   person.name.isEmpty ? 'Unnamed' : person.name,
                   maxLines: 1,
-                  overflow: TextOverflow.fade,
+                  overflow: TextOverflow.ellipsis,
                   style: duoText(
                     size: 16.5,
                     weight: FontWeight.w800,
@@ -1473,7 +1473,7 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
                 Text(
                   sub,
                   maxLines: 1,
-                  overflow: TextOverflow.fade,
+                  overflow: TextOverflow.ellipsis,
                   style: duoText(
                     size: 13,
                     weight: FontWeight.w600,

@@ -6,6 +6,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 
+import '../core/format.dart';
 import '../firebase_options.dart';
 import '../models/cloud_models.dart';
 import '../models/gala.dart';
@@ -567,6 +568,11 @@ class Cloud {
     });
   }
 
+  Map<String, dynamic> _inviteDates(Gala gala) => {
+    'galaStart': gala.startDay.toIso8601String(),
+    'galaEnd': gala.lastDay.toIso8601String(),
+  };
+
   String _inviteId(String galaId, String email) =>
       '${galaId}_${email.trim().toLowerCase()}';
 
@@ -591,6 +597,7 @@ class Cloud {
       'invitedBy': me.uid,
       'invitedByName': who.name,
       'createdAtMs': DateTime.now().millisecondsSinceEpoch,
+      ..._inviteDates(gala.toGala()),
     });
   }
 
@@ -601,6 +608,7 @@ class Cloud {
   }) => _writeFriendInvite(
     galaId: gala.id,
     galaName: gala.name,
+    gala: gala.toGala(),
     friendUid: friend.uid,
     friendName: friend.name,
     role: role,
@@ -609,6 +617,7 @@ class Cloud {
   Future<void> _writeFriendInvite({
     required String galaId,
     required String galaName,
+    required Gala gala,
     required String friendUid,
     required String friendName,
     required String role,
@@ -626,6 +635,7 @@ class Cloud {
       'invitedBy': me.uid,
       'invitedByName': who.name,
       'createdAtMs': DateTime.now().millisecondsSinceEpoch,
+      ..._inviteDates(gala),
     });
   }
 
@@ -680,6 +690,7 @@ class Cloud {
         await _writeFriendInvite(
           galaId: gala.id,
           galaName: gala.name,
+          gala: gala,
           friendUid: friendUid,
           friendName: names[friendUid] ?? '',
           role: 'member',
@@ -700,6 +711,7 @@ class Cloud {
           'invitedBy': me,
           'invitedByName': who.name,
           'createdAtMs': DateTime.now().millisecondsSinceEpoch,
+          ..._inviteDates(gala),
         });
         sent++;
       }
@@ -709,6 +721,30 @@ class Cloud {
         }
         for (final i in invites) {
           if (i.uid == friendUid) await cancelInvite(i);
+        }
+      }
+      // Keep the dates on pending invites in step with the gala, so invitees
+      // see the right conflict warning after the owner moves the date.
+      for (final i in invites) {
+        if (i.declined ||
+            offList.contains(i.uid) ||
+            emailOff.contains(i.email.trim().toLowerCase())) {
+          continue;
+        }
+        final start = i.galaStart, end = i.galaEnd;
+        if (start != null &&
+            end != null &&
+            sameDay(start, gala.startDay) &&
+            sameDay(end, gala.lastDay)) {
+          continue;
+        }
+        try {
+          await _db
+              .collection('invites')
+              .doc(i.id)
+              .update(_inviteDates(gala));
+        } catch (e) {
+          debugPrint('[Outly Cloud] invite date refresh failed: $e');
         }
       }
       for (final email in emailOff) {
@@ -790,6 +826,7 @@ class Cloud {
         'color': who.color,
         'role': invite.role,
         'rsvp': rsvpValues.contains(rsvp) ? rsvp : 'going',
+        'joinedAtMs': DateTime.now().millisecondsSinceEpoch,
       },
     });
     batch.delete(_db.collection('invites').doc(invite.id));

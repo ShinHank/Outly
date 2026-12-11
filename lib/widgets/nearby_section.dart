@@ -379,7 +379,7 @@ class _NearbySectionState extends State<NearbySection> {
                     place.name,
                     maxLines: 1,
                     softWrap: false,
-                    overflow: TextOverflow.fade,
+                    overflow: TextOverflow.ellipsis,
                     style: duoText(
                       size: 15.5,
                       weight: FontWeight.w900,
@@ -391,7 +391,7 @@ class _NearbySectionState extends State<NearbySection> {
                     subtitle,
                     maxLines: 1,
                     softWrap: false,
-                    overflow: TextOverflow.fade,
+                    overflow: TextOverflow.ellipsis,
                     style: duoText(
                       size: 13,
                       weight: FontWeight.w700,

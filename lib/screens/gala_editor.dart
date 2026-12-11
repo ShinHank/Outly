@@ -6,6 +6,7 @@ import 'package:gal/gal.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../core/conflicts.dart';
 import '../core/capture.dart';
 import '../core/constants.dart';
 import '../core/format.dart';
@@ -713,6 +714,15 @@ class _GalaEditorState extends State<GalaEditor> {
       message('Give your gala a name first.');
       return;
     }
+    final clashes = findConflicts(date, endDate, excludeId: widget.gala?.id);
+    final go = await confirmConflicts(
+      context,
+      clashes,
+      title: 'This day is already booked',
+      proceedLabel: 'Save anyway',
+      cancelLabel: 'Change date',
+    );
+    if (!go || !mounted) return;
     setState(() => saving = true);
     var thumb = thumbnail;
     try {
@@ -740,6 +750,7 @@ class _GalaEditorState extends State<GalaEditor> {
         planStyle: planStyle,
         participantIds: selected.toList(),
         expenses: widget.gala?.expenses ?? const [],
+        createdAtMs: widget.gala?.createdAtMs,
       );
     for (final id in deletedPeople) {
       result = withoutParticipant(result, id);
@@ -886,6 +897,22 @@ class _GalaEditorState extends State<GalaEditor> {
                 child: Text(dateRangeText(date, endDate)),
               ),
             ),
+            ValueListenableBuilder<List<ScheduleEntry>>(
+              valueListenable: scheduleBook,
+              builder: (context, book, _) {
+                final clashes = findConflicts(
+                  date,
+                  endDate,
+                  excludeId: widget.gala?.id,
+                  from: book,
+                );
+                if (clashes.isEmpty) return const SizedBox.shrink();
+                return Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: ConflictBanner(clashes, prefix: 'Already booked:'),
+                );
+              },
+            ),
           ]),
           section('Type of outing', [
             Wrap(
@@ -992,7 +1019,7 @@ class _GalaEditorState extends State<GalaEditor> {
                             title: Text(
                               suggestion.name,
                               maxLines: 2,
-                              overflow: TextOverflow.fade,
+                              overflow: TextOverflow.ellipsis,
                             ),
                             onTap: () {
                               addLocation(
@@ -1031,7 +1058,7 @@ class _GalaEditorState extends State<GalaEditor> {
                             child: Text(
                               place.name,
                               maxLines: 2,
-                              overflow: TextOverflow.fade,
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
                           if (primary)
@@ -1235,7 +1262,7 @@ class _GalaEditorState extends State<GalaEditor> {
                           Text(
                             'For ${shortName(place)} on ${dateText(date)}',
                             maxLines: 1,
-                            overflow: TextOverflow.fade,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(color: context.muted, fontSize: 12),
                           ),
                       ],
