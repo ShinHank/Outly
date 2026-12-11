@@ -347,14 +347,6 @@ class _HomeScreenState extends State<HomeScreen> {
             color: Duo.purple,
             onTap: () => showThemeSheet(context),
           ),
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => setState(() => tab = 3),
-            child: const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 8),
-              child: MeAvatar(radius: 16),
-            ),
-          ),
           const SizedBox(width: 6),
         ],
       ),
@@ -420,11 +412,23 @@ class _HomeScreenState extends State<HomeScreen> {
                 color: Duo.blue,
                 wrap: (icon) => FriendRequestBadge(child: icon),
               ),
-              const DuoNavItem(
+              DuoNavItem(
                 icon: Icons.account_circle_rounded,
                 selectedIcon: Icons.account_circle_rounded,
                 label: 'Profile',
                 color: Duo.purple,
+                // Your own picture instead of a generic icon.
+                customIcon: (selected) => Container(
+                  padding: const EdgeInsets.all(2),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: selected ? Duo.purple : Colors.transparent,
+                      width: 2,
+                    ),
+                  ),
+                  child: const MeAvatar(radius: 12),
+                ),
               ),
             ],
           ),
@@ -935,10 +939,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 ? shortName(places.first.name)
                 : '${shortName(places.first.name)} +${places.length - 1} more',
           ),
-        heroLine(
-          Icons.people_alt_rounded,
-          guests == 0 ? 'Just you so far' : '${guests + 1} participants',
-        ),
+        if (guests > 0)
+          heroLine(Icons.people_alt_rounded, '${guests + 1} participants'),
         const SizedBox(height: 18),
         Row(
           children: [

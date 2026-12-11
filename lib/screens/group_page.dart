@@ -424,7 +424,6 @@ class _PeopleTab extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.fade,
                           softWrap: false,
-                          overflow: TextOverflow.fade,
                         ),
                       ),
                     ],

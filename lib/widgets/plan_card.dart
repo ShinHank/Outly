@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../core/format.dart';
 import '../core/schedule.dart';
+import '../models/avatar.dart';
 import '../models/location.dart';
 import '../models/weather_info.dart';
 import '../theme/app_theme.dart';
@@ -32,6 +33,7 @@ class PlanCard extends StatelessWidget {
     this.weatherText = '',
     this.weatherCode = -1,
     this.guests = const [],
+    this.guestColors = const [],
     this.background = 0,
     this.style = 0,
     this.status = '',
@@ -49,6 +51,10 @@ class PlanCard extends StatelessWidget {
 
   /// Names of the people who are coming.
   final List<String> guests;
+
+  /// Avatar value (colour or profile picture) for each entry of [guests], or
+  /// null when the person has none. Shorter lists are treated as null.
+  final List<int?> guestColors;
 
   /// Background colour (ARGB). 0 means the default Outly blue.
   final int background;
@@ -546,7 +552,7 @@ class PlanCard extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: rows);
   }
 
-  Widget avatar(String label, int i, {bool filled = true}) {
+  Widget avatar(String label, int i, {bool filled = true, int? picture}) {
     final Color fill;
     final Color fg;
     final Color ring;
@@ -570,6 +576,23 @@ class PlanCard extends StatelessWidget {
         fg = filled ? _deep : Colors.white;
         ring = _deep;
     }
+    final asset = picture == null ? null : avatarAsset(picture);
+    if (asset != null) {
+      // The person's chosen profile picture.
+      return Container(
+        width: 36,
+        height: 36,
+        decoration: BoxDecoration(
+          color: avatarColor(picture!),
+          shape: BoxShape.circle,
+          border: Border.all(color: ring, width: 2.5),
+          image: DecorationImage(
+            image: avatarImage(asset, width: 120),
+            fit: BoxFit.cover,
+          ),
+        ),
+      );
+    }
     return Container(
       width: 36,
       height: 36,
@@ -583,7 +606,7 @@ class PlanCard extends StatelessWidget {
     );
   }
 
-  Widget avatarStack(List<String> names) {
+  Widget avatarStack(List<String> names, List<int?> pictures) {
     const overlap = 24.0;
     final shown = names.take(7).toList();
     final extra = names.length - shown.length;
@@ -596,7 +619,11 @@ class PlanCard extends StatelessWidget {
           for (var i = 0; i < shown.length; i++)
             Positioned(
               left: i * overlap,
-              child: avatar(shown[i].trim()[0].toUpperCase(), i),
+              child: avatar(
+                shown[i].trim()[0].toUpperCase(),
+                i,
+                picture: pictures[i],
+              ),
             ),
           if (extra > 0)
             Positioned(
@@ -724,7 +751,14 @@ class PlanCard extends StatelessWidget {
     final days = multiDay ? endDate!.difference(date).inDays + 1 : 1;
     final shownTags = tags.take(6).toList();
     final extraTags = tags.length - shownTags.length;
-    final people = guests.where((g) => g.trim().isNotEmpty).toList();
+    final keep = [
+      for (var i = 0; i < guests.length; i++)
+        if (guests[i].trim().isNotEmpty) i,
+    ];
+    final people = [for (final i in keep) guests[i]];
+    final peopleColors = [
+      for (final i in keep) i < guestColors.length ? guestColors[i] : null,
+    ];
 
     return Padding(
       padding: const EdgeInsets.all(_padding),
@@ -787,7 +821,7 @@ class PlanCard extends StatelessWidget {
           ],
           if (people.isNotEmpty) ...[
             caption('WHO\'S COMING · ${people.length}'),
-            avatarStack(people),
+            avatarStack(people, peopleColors),
             const SizedBox(height: 10),
             Text(
               people.map((p) => p.trim()).join(', '),

@@ -640,6 +640,7 @@ class DuoNavItem {
     required this.label,
     required this.color,
     this.wrap,
+    this.customIcon,
   });
   final IconData icon;
   final IconData selectedIcon;
@@ -648,6 +649,10 @@ class DuoNavItem {
 
   /// Optional wrapper around the icon (for example a notification badge).
   final Widget Function(Widget icon)? wrap;
+
+  /// Replaces the icon entirely (for example with a profile picture). It is
+  /// told whether the tab is selected.
+  final Widget Function(bool selected)? customIcon;
 }
 
 class DuoNavBar extends StatelessWidget {
@@ -744,6 +749,7 @@ class _DuoNavTabState extends State<_DuoNavTab>
       color: item.color,
       size: 28,
     );
+    if (item.customIcon != null) icon = item.customIcon!(widget.selected);
     if (item.wrap != null) icon = item.wrap!(icon);
 
     return Semantics(

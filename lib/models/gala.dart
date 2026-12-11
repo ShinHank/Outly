@@ -6,6 +6,16 @@ import '../core/schedule.dart';
 import 'expense.dart';
 import 'location.dart';
 
+/// The status to show for a gala. [saved] is what was chosen when it was
+/// saved ("Planning" for a draft, "Upcoming" for a saved gala). Once the last
+/// day has passed it is always "Done".
+String effectiveStatus(String saved, DateTime lastDay) {
+  final now = DateTime.now();
+  final today = DateTime(now.year, now.month, now.day);
+  if (lastDay.isBefore(today)) return 'Done';
+  return saved == 'Done' ? 'Upcoming' : saved;
+}
+
 class Gala {
   Gala({
     String? id,
@@ -16,7 +26,7 @@ class Gala {
     this.locations = const [],
     this.latitude = 0,
     this.longitude = 0,
-    this.status = 'Planning',
+    String status = 'Planning',
     this.plan = '',
     this.tags = const [],
     this.weather = '',
@@ -26,7 +36,8 @@ class Gala {
     this.planStyle = 0,
     this.participantIds = const [],
     this.expenses = const [],
-  }) : id = id ?? DateTime.now().microsecondsSinceEpoch.toString();
+  }) : savedStatus = status,
+       id = id ?? DateTime.now().microsecondsSinceEpoch.toString();
   final String id;
   final String name;
   final DateTime date;
@@ -37,7 +48,13 @@ class Gala {
   final List<GalaLocation> locations;
   final double latitude;
   final double longitude;
-  final String status;
+
+  /// What was chosen when saved: "Planning" (draft) or "Upcoming".
+  final String savedStatus;
+
+  /// Shown status. Draft, upcoming, or done automatically once the date has
+  /// passed.
+  String get status => effectiveStatus(savedStatus, lastDay);
   final String plan;
 
   /// Type of outing, e.g. Dinner, Beach, Karaoke.
@@ -141,7 +158,7 @@ class Gala {
     locations: locations ?? this.locations,
     latitude: latitude,
     longitude: longitude,
-    status: status,
+    status: savedStatus,
     plan: plan,
     tags: tags,
     weather: weather ?? this.weather,
@@ -162,7 +179,7 @@ class Gala {
     'locations': locations.map((item) => item.toJson()).toList(),
     'latitude': latitude,
     'longitude': longitude,
-    'status': status,
+    'status': savedStatus,
     'plan': plan,
     'tags': tags,
     'weather': weather,

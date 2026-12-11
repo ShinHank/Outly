@@ -26,7 +26,9 @@ import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 import '../widgets/auth_form.dart';
 import '../widgets/duo.dart';
+import '../services/avatar_directory.dart';
 import '../services/people.dart';
+import '../widgets/person_avatar.dart';
 import '../widgets/expense_dialog.dart';
 import '../widgets/group_actions.dart';
 import '../widgets/mascot.dart';
@@ -68,6 +70,7 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
   void initState() {
     super.initState();
     gala = widget.gala;
+    AvatarDirectory.instance.start();
     refreshWeather();
     loadMyName().then((_) {
       if (mounted) setState(() {});
@@ -315,22 +318,33 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
                     depth: 4,
                     child: RepaintBoundary(
                       key: planKey,
-                      child: PlanCard(
-                        name: gala.name,
-                        date: gala.date,
-                        endDate: gala.endDate,
-                        guests: [
-                          for (final person in invited)
-                            if (person.name.trim().isNotEmpty) person.name.trim(),
-                        ],
-                        locations: gala.places,
-                        tags: gala.tags,
-                        plan: gala.plan,
-                        weatherText: liveWeather?.summary ?? gala.weather,
-                        weatherCode: liveWeather?.code ?? gala.weatherCode,
-                        background: gala.planColor,
-                        style: gala.planStyle,
-                        status: gala.status,
+                      // Rebuilds when friends' pictures arrive, so they show
+                      // up in the shared image too.
+                      child: ListenableBuilder(
+                        listenable: AvatarDirectory.instance,
+                        builder: (context, _) => PlanCard(
+                          name: gala.name,
+                          date: gala.date,
+                          endDate: gala.endDate,
+                          guests: [
+                            for (final person in invited)
+                              if (person.name.trim().isNotEmpty)
+                                person.name.trim(),
+                          ],
+                          guestColors: [
+                            for (final person in invited)
+                              if (person.name.trim().isNotEmpty)
+                                AvatarDirectory.instance.of(person),
+                          ],
+                          locations: gala.places,
+                          tags: gala.tags,
+                          plan: gala.plan,
+                          weatherText: liveWeather?.summary ?? gala.weather,
+                          weatherCode: liveWeather?.code ?? gala.weatherCode,
+                          background: gala.planColor,
+                          style: gala.planStyle,
+                          status: gala.status,
+                        ),
                       ),
                     ),
                   ),
@@ -1138,7 +1152,7 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
             ),
             ListTile(
               leading: const Icon(Icons.public_outlined),
-              title: const Text('View website'),
+              title: const Text('View on website'),
               onTap: () => Navigator.pop(sheetContext, 'web'),
             ),
           ],
@@ -1411,7 +1425,7 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
                         child: Text(
                           place.name,
                           maxLines: 2,
-                          overflow: TextOverflow.fade,
+                          overflow: TextOverflow.ellipsis,
                           style: duoText(
                             size: 13,
                             weight: FontWeight.w600,
@@ -1483,26 +1497,13 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
       ),
       child: Row(
         children: [
-          if (isHost)
-            const MeAvatar(radius: 23)
-          else
-            Container(
-              width: 46,
-              height: 46,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: tone.withValues(alpha: 0.2),
-                shape: BoxShape.circle,
-              ),
-              child: Text(
-                person.name.isEmpty ? '?' : person.name[0].toUpperCase(),
-                style: duoText(
-                  size: 19,
-                  weight: FontWeight.w900,
-                  color: duoShade(tone, 0.18),
-                ),
-              ),
-            ),
+          PersonAvatar(
+            name: person.name,
+            uid: person.uid,
+            me: isHost,
+            radius: 23,
+            tone: tone,
+          ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -1559,13 +1560,6 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
           ],
         ),
       ),
-      if (invited.length < 2 && !widget.shared)
-        const Padding(
-          padding: EdgeInsets.only(top: 12),
-          child: HintText(
-            'Just you so far. Tap the pencil to add friends or type a name.',
-          ),
-        ),
     ];
   }
 }
