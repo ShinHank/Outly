@@ -10,9 +10,9 @@ class AccentOption {
   final Color color;
 }
 
-/// Accent colours offered in the theme sheet. The first one is the original
-/// Outly green.
+/// Accent colours offered in the theme sheet. The first one is the default.
 const accentOptions = [
+  AccentOption('Sky', defaultAccent),
   AccentOption('Forest', brand),
   AccentOption('Ocean', Color(0xFF1565C0)),
   AccentOption('Teal', Color(0xFF00796B)),
@@ -25,9 +25,10 @@ const accentOptions = [
 /// Everything the person can customise about how the app looks.
 class ThemeSettings {
   const ThemeSettings({
-    this.mode = ThemeMode.system,
-    this.accent = brand,
+    this.mode = ThemeMode.light,
+    this.accent = defaultAccent,
     this.pureBlack = false,
+    this.showMascot = true,
   });
   final ThemeMode mode;
   final Color accent;
@@ -35,27 +36,36 @@ class ThemeSettings {
   /// Use a true black background in dark mode.
   final bool pureBlack;
 
+  /// Show Abunis, the mascot, on the home, detail and profile screens.
+  final bool showMascot;
+
   /// True when [accent] is not one of the preset colours.
   bool get isCustomAccent => !accentOptions.any(
     (option) => option.color.toARGB32() == accent.toARGB32(),
   );
 
-  ThemeSettings copyWith({ThemeMode? mode, Color? accent, bool? pureBlack}) =>
-      ThemeSettings(
-        mode: mode ?? this.mode,
-        accent: accent ?? this.accent,
-        pureBlack: pureBlack ?? this.pureBlack,
-      );
+  ThemeSettings copyWith({
+    ThemeMode? mode,
+    Color? accent,
+    bool? pureBlack,
+    bool? showMascot,
+  }) => ThemeSettings(
+    mode: mode ?? this.mode,
+    accent: accent ?? this.accent,
+    pureBlack: pureBlack ?? this.pureBlack,
+    showMascot: showMascot ?? this.showMascot,
+  );
 
   @override
   bool operator ==(Object other) =>
       other is ThemeSettings &&
       other.mode == mode &&
       other.pureBlack == pureBlack &&
+      other.showMascot == showMascot &&
       other.accent.toARGB32() == accent.toARGB32();
 
   @override
-  int get hashCode => Object.hash(mode, pureBlack, accent.toARGB32());
+  int get hashCode => Object.hash(mode, pureBlack, showMascot, accent.toARGB32());
 }
 
 /// Holds the chosen theme (mode, accent colour, black background) and
@@ -66,6 +76,7 @@ class ThemeController extends ValueNotifier<ThemeSettings> {
   static const _modeKey = 'themeMode';
   static const _accentKey = 'themeAccent';
   static const _blackKey = 'themePureBlack';
+  static const _mascotKey = 'showMascot';
 
   Future<void> load() async {
     try {
@@ -75,10 +86,11 @@ class ThemeController extends ValueNotifier<ThemeSettings> {
       value = ThemeSettings(
         mode: ThemeMode.values.firstWhere(
           (mode) => mode.name == savedMode,
-          orElse: () => ThemeMode.system,
+          orElse: () => ThemeMode.light,
         ),
-        accent: savedAccent == null ? brand : Color(savedAccent),
+        accent: savedAccent == null ? defaultAccent : Color(savedAccent),
         pureBlack: prefs.getBool(_blackKey) ?? false,
+        showMascot: prefs.getBool(_mascotKey) ?? true,
       );
     } catch (_) {
       // Fall back to the defaults if storage is unavailable.
@@ -109,8 +121,18 @@ class ThemeController extends ValueNotifier<ThemeSettings> {
     } catch (_) {}
   }
 
+  Future<void> setShowMascot(bool on) async {
+    value = value.copyWith(showMascot: on);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_mascotKey, on);
+    } catch (_) {}
+  }
+
+  /// Puts the look back to the defaults. Whether the mascot shows is a
+  /// separate choice, so it is left as the person set it.
   Future<void> reset() async {
-    value = const ThemeSettings();
+    value = ThemeSettings(showMascot: value.showMascot);
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_modeKey);

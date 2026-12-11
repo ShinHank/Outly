@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../models/avatar.dart';
 import '../services/cloud.dart';
 import '../theme/app_theme.dart';
+import '../services/sfx.dart';
 import 'common.dart';
+import 'duo.dart';
 
 /// Email and password sign-in / sign-up. Used on the Profile tab and inside
 /// the group page when someone is not signed in yet.
@@ -83,55 +86,78 @@ class _AuthFormState extends State<AuthForm> {
     try {
       await Cloud.instance.resetPassword(mail);
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Password reset email sent to $mail.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Password reset email sent to $mail.')),
+      );
     } catch (e) {
       if (mounted) setState(() => error = Cloud.friendlyAuthError(e));
     }
   }
 
   @override
-  Widget build(BuildContext context) => Card(
-    child: Padding(
-      padding: const EdgeInsets.all(18),
+  Widget build(BuildContext context) {
+    final duo = context.duo;
+    final accent = context.brandColor;
+    return DuoCard(
+      padding: const EdgeInsets.all(20),
+      sound: null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            signUp ? 'Create your account' : 'Sign in',
-            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 16),
-          OutlinedButton.icon(
-            onPressed: busy ? null : google,
-            icon: const Text(
-              'G',
-              style: TextStyle(
-                fontWeight: FontWeight.w900,
-                fontSize: 18,
-                color: Color(0xFF4285F4),
-              ),
-            ),
-            label: const Text('Continue with Google'),
-          ),
-          const SizedBox(height: 12),
           Row(
             children: [
-              const Expanded(child: Divider()),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                child: Text('or', style: TextStyle(color: context.muted)),
+              DuoIconBadge(
+                icon: signUp
+                    ? Icons.person_add_alt_1_rounded
+                    : Icons.login_rounded,
+                color: accent,
               ),
-              const Expanded(child: Divider()),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  signUp ? 'Create your account' : 'Sign in',
+                  style: duoText(
+                    size: 22,
+                    weight: FontWeight.w900,
+                    color: duo.text,
+                  ),
+                ),
+              ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 18),
+          DuoButton(
+            label: 'Continue with Google',
+            kind: DuoButtonKind.secondary,
+            expand: true,
+            onPressed: busy ? () {} : google,
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(child: Container(height: 2, color: duo.border)),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Text(
+                  'OR',
+                  style: duoText(
+                    size: 12.5,
+                    weight: FontWeight.w900,
+                    color: duo.muted,
+                    letterSpacing: 1.2,
+                  ),
+                ),
+              ),
+              Expanded(child: Container(height: 2, color: duo.border)),
+            ],
+          ),
+          const SizedBox(height: 14),
           if (signUp) ...[
             TextField(
               controller: name,
               textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(labelText: 'Your name'),
+              style: duoFieldStyle(context),
+              decoration: duoInput(context, label: 'Your name'),
             ),
             const SizedBox(height: 12),
           ],
@@ -139,18 +165,24 @@ class _AuthFormState extends State<AuthForm> {
             controller: email,
             keyboardType: TextInputType.emailAddress,
             autocorrect: false,
-            decoration: const InputDecoration(labelText: 'Email'),
+            style: duoFieldStyle(context),
+            decoration: duoInput(context, label: 'Email'),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: password,
             obscureText: hidePassword,
             onSubmitted: (_) => busy ? null : submit(),
-            decoration: InputDecoration(
-              labelText: 'Password',
+            style: duoFieldStyle(context),
+            decoration: duoInput(
+              context,
+              label: 'Password',
               suffixIcon: IconButton(
                 icon: Icon(
-                  hidePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+                  hidePassword
+                      ? Icons.visibility_rounded
+                      : Icons.visibility_off_rounded,
+                  color: duo.muted,
                 ),
                 onPressed: () => setState(() => hidePassword = !hidePassword),
               ),
@@ -158,20 +190,25 @@ class _AuthFormState extends State<AuthForm> {
           ),
           if (error != null) ...[
             const SizedBox(height: 10),
-            Text(error!, style: const TextStyle(color: Color(0xFFE05545))),
+            Text(
+              error!,
+              style: duoText(
+                size: 13.5,
+                weight: FontWeight.w800,
+                color: Duo.red,
+              ),
+            ),
           ],
-          const SizedBox(height: 16),
-          FilledButton(
-            onPressed: busy ? null : submit,
-            child: busy
-                ? const SizedBox(
-                    height: 18,
-                    width: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : Text(signUp ? 'Create account' : 'Sign in'),
+          const SizedBox(height: 18),
+          DuoButton(
+            label: busy
+                ? 'Please wait…'
+                : (signUp ? 'Create account' : 'Sign in'),
+            expand: true,
+            sound: busy ? null : Sound.tap,
+            onPressed: busy ? () {} : submit,
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 6),
           TextButton(
             onPressed: busy
                 ? null
@@ -180,39 +217,64 @@ class _AuthFormState extends State<AuthForm> {
                     error = null;
                   }),
             child: Text(
-              signUp ? 'I already have an account' : 'New here? Create an account',
-              style: TextStyle(color: context.brandColor),
+              signUp
+                  ? 'I already have an account'
+                  : 'New here? Create an account',
+              style: duoText(
+                size: 14.5,
+                weight: FontWeight.w800,
+                color: accent,
+              ),
             ),
           ),
           if (!signUp)
             TextButton(
               onPressed: busy ? null : forgot,
-              child: Text('Forgot password?', style: TextStyle(color: context.muted)),
+              child: Text(
+                'Forgot password?',
+                style: duoText(
+                  size: 14,
+                  weight: FontWeight.w800,
+                  color: duo.muted,
+                ),
+              ),
             ),
         ],
       ),
-    ),
-  );
+    );
+  }
 }
 
-/// Round avatar with the person's initial on their chosen colour.
+/// Round avatar: the person's chosen picture, or their initial on their
+/// chosen colour.
 class Avatar extends StatelessWidget {
-  const Avatar({super.key, required this.name, required this.colorValue, this.radius = 20});
+  const Avatar({
+    super.key,
+    required this.name,
+    required this.colorValue,
+    this.radius = 20,
+  });
   final String name;
   final int colorValue;
   final double radius;
 
   @override
-  Widget build(BuildContext context) => CircleAvatar(
-    radius: radius,
-    backgroundColor: Color(colorValue),
-    child: Text(
-      name.trim().isEmpty ? '?' : name.trim()[0].toUpperCase(),
-      style: TextStyle(
-        color: Colors.white,
-        fontWeight: FontWeight.bold,
-        fontSize: radius * 0.85,
-      ),
-    ),
-  );
+  Widget build(BuildContext context) {
+    final asset = avatarAsset(colorValue);
+    return CircleAvatar(
+      radius: radius,
+      backgroundColor: avatarColor(colorValue),
+      foregroundImage: asset == null ? null : avatarImage(asset),
+      child: asset != null
+          ? null
+          : Text(
+              name.trim().isEmpty ? '?' : name.trim()[0].toUpperCase(),
+              style: TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+                fontSize: radius * 0.85,
+              ),
+            ),
+    );
+  }
 }

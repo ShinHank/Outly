@@ -5,6 +5,7 @@ import '../models/cloud_models.dart';
 import '../models/gala.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
+import '../widgets/duo.dart';
 
 /// A gala as the calendar sees it. [shared] is set for galas other people
 /// shared with you.
@@ -89,8 +90,7 @@ class _GalaCalendarPageState extends State<GalaCalendarPage> {
         children: [
           _header(today),
           const SizedBox(height: 10),
-          Card(
-            child: Padding(
+          DuoCard(
               padding: const EdgeInsets.fromLTRB(8, 12, 8, 12),
               child: Column(
                 children: [
@@ -101,10 +101,10 @@ class _GalaCalendarPageState extends State<GalaCalendarPage> {
                           child: Center(
                             child: Text(
                               initial,
-                              style: TextStyle(
-                                color: context.muted,
-                                fontWeight: FontWeight.w700,
-                                fontSize: 12.5,
+                              style: duoText(
+                                size: 13,
+                                weight: FontWeight.w900,
+                                color: context.duo.muted,
                               ),
                             ),
                           ),
@@ -115,15 +115,14 @@ class _GalaCalendarPageState extends State<GalaCalendarPage> {
                   ..._weeks(today),
                 ],
               ),
-            ),
           ),
           const SizedBox(height: 22),
           Text(
             longDate(selected),
-            style: const TextStyle(
-              fontWeight: FontWeight.w800,
-              fontSize: 18,
-              letterSpacing: -0.2,
+            style: duoText(
+              size: 19,
+              weight: FontWeight.w900,
+              color: context.duo.text,
             ),
           ),
           const SizedBox(height: 12),
@@ -140,32 +139,38 @@ class _GalaCalendarPageState extends State<GalaCalendarPage> {
     final showingToday = month.year == today.year && month.month == today.month;
     return Row(
       children: [
-        IconButton(
-          tooltip: 'Previous month',
-          onPressed: () => _shift(-1),
-          icon: const Icon(Icons.chevron_left_rounded),
-        ),
         Expanded(
-          child: Text(
-            '${_monthNames[month.month - 1]} ${month.year}',
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontWeight: FontWeight.w800,
-              fontSize: 20,
-              letterSpacing: -0.3,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              '${_monthNames[month.month - 1]} ${month.year}',
+              style: duoText(
+                size: 28,
+                weight: FontWeight.w900,
+                color: context.duo.text,
+              ),
             ),
           ),
         ),
-        IconButton(
-          tooltip: 'Next month',
-          onPressed: () => _shift(1),
-          icon: const Icon(Icons.chevron_right_rounded),
+        if (!showingToday || !sameDay(selected, today))
+          DuoButton(
+            label: 'Today',
+            kind: DuoButtonKind.secondary,
+            dense: true,
+            onPressed: () => _goTo(today),
+          ),
+        DuoIconButton(
+          tooltip: 'Previous month',
+          icon: Icons.chevron_left_rounded,
+          color: Duo.orange,
+          onTap: () => _shift(-1),
         ),
-        TextButton(
-          onPressed: showingToday && sameDay(selected, today)
-              ? null
-              : () => _goTo(today),
-          child: const Text('Today'),
+        DuoIconButton(
+          tooltip: 'Next month',
+          icon: Icons.chevron_right_rounded,
+          color: Duo.orange,
+          onTap: () => _shift(1),
         ),
       ],
     );
@@ -215,6 +220,14 @@ class _GalaCalendarPageState extends State<GalaCalendarPage> {
               ? context.brandColor
               : (inRange ? context.soft : null),
           borderRadius: BorderRadius.circular(14),
+          boxShadow: isSelected
+              ? [
+                  BoxShadow(
+                    color: duoShade(context.brandColor),
+                    offset: const Offset(0, 3),
+                  ),
+                ]
+              : null,
           border: isToday && !isSelected
               ? Border.all(color: context.brandColor, width: 1.6)
               : null,
@@ -224,11 +237,12 @@ class _GalaCalendarPageState extends State<GalaCalendarPage> {
           children: [
             Text(
               '$dayNumber',
-              style: TextStyle(
-                color: fg,
-                fontWeight: isToday || isSelected
-                    ? FontWeight.w800
-                    : FontWeight.w600,
+              style: duoText(
+                size: 16,
+                color: fg ?? context.duo.text,
+                weight: isToday || isSelected
+                    ? FontWeight.w900
+                    : FontWeight.w800,
               ),
             ),
             const SizedBox(height: 4),
@@ -265,12 +279,10 @@ class _GalaCalendarPageState extends State<GalaCalendarPage> {
     final places = gala.places;
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: Card(
-        child: InkWell(
+      child: DuoCard(
           onTap: () => widget.onOpen(item),
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Row(
+          padding: const EdgeInsets.all(14),
+          child: Row(
               children: [
                 Expanded(
                   child: Column(
@@ -280,8 +292,14 @@ class _GalaCalendarPageState extends State<GalaCalendarPage> {
                         spacing: 6,
                         runSpacing: 6,
                         children: [
-                          statusPill(gala.status),
-                          if (item.shared != null) pill('Shared with you'),
+                          DuoTag(
+                            gala.status,
+                            color: gala.status == 'Done'
+                                ? context.duo.muted
+                                : Duo.green,
+                          ),
+                          if (item.shared != null)
+                            const DuoTag('Shared with you', color: Duo.purple),
                         ],
                       ),
                       const SizedBox(height: 8),
@@ -289,9 +307,10 @@ class _GalaCalendarPageState extends State<GalaCalendarPage> {
                         gala.name,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 17,
+                        style: duoText(
+                          size: 18,
+                          weight: FontWeight.w900,
+                          color: context.duo.text,
                           height: 1.15,
                         ),
                       ),
@@ -313,8 +332,6 @@ class _GalaCalendarPageState extends State<GalaCalendarPage> {
                 Icon(Icons.chevron_right_rounded, color: context.muted),
               ],
             ),
-          ),
-        ),
       ),
     );
   }

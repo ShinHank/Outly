@@ -9,6 +9,8 @@ import '../services/location_sharing.dart';
 import '../theme/app_theme.dart';
 import '../widgets/auth_form.dart';
 import '../widgets/common.dart';
+import '../widgets/duo.dart';
+import '../widgets/duo_scope.dart';
 import 'group_chat_tab.dart';
 import 'group_map_tab.dart';
 
@@ -90,15 +92,28 @@ class _GroupPageState extends State<GroupPage> {
                 TabBarView(
                   children: [
                     GroupChatTab(group: group),
-                    GroupMapTab(group: group),
-                    _PeopleTab(group: group),
+                    DuoScope(child: GroupMapTab(group: group)),
+                    DuoScope(child: _PeopleTab(group: group)),
                   ],
                 ),
-                bottom: const TabBar(
-                  tabs: [
+                bottom: TabBar(
+                  indicatorSize: TabBarIndicatorSize.tab,
+                  indicatorPadding: const EdgeInsets.fromLTRB(6, 4, 6, 6),
+                  indicator: BoxDecoration(
+                    color: context.brandColor.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: context.brandColor.withValues(alpha: 0.6),
+                      width: 2,
+                    ),
+                  ),
+                  dividerColor: context.duo.border,
+                  labelStyle: duoText(size: 14, weight: FontWeight.w900),
+                  unselectedLabelStyle: duoText(size: 14),
+                  tabs: const [
                     Tab(icon: Icon(Icons.forum_rounded), text: 'Chat'),
                     Tab(icon: Icon(Icons.my_location_rounded), text: 'Tracker'),
-                    Tab(icon: Icon(Icons.group_outlined), text: 'People'),
+                    Tab(icon: Icon(Icons.group_rounded), text: 'People'),
                   ],
                 ),
               ),
@@ -333,18 +348,24 @@ class _PeopleTab extends StatelessWidget {
                   style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
                 ),
                 const SizedBox(height: 10),
-                SizedBox(
-                  width: double.infinity,
-                  child: SegmentedButton<String>(
-                    showSelectedIcon: false,
-                    segments: const [
-                      ButtonSegment(value: 'going', label: Text('Going')),
-                      ButtonSegment(value: 'deciding', label: Text('Deciding')),
-                      ButtonSegment(value: 'pass', label: Text('Pass')),
-                    ],
-                    selected: {mine},
-                    onSelectionChanged: (value) => answer(context, value.first),
-                  ),
+                Row(
+                  children: [
+                    for (final (value, label) in const [
+                      ('going', 'Going'),
+                      ('deciding', 'Deciding'),
+                      ('pass', 'Pass'),
+                    ])
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 3),
+                          child: DuoChoice(
+                            label: label,
+                            selected: mine == value,
+                            onTap: () => answer(context, value),
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
               ],
             ),
@@ -375,10 +396,11 @@ class _PeopleTab extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         if (isOwner)
-          FilledButton.icon(
+          DuoButton(
+            label: 'Invite a friend',
+            icon: Icons.person_add_alt_1_rounded,
+            expand: true,
             onPressed: () => invite(context),
-            icon: const Icon(Icons.person_add_alt_1),
-            label: const Text('Invite a friend'),
           ),
         const SizedBox(height: 12),
         Card(
@@ -480,16 +502,20 @@ class _PeopleTab extends StatelessWidget {
           ),
         const SizedBox(height: 24),
         if (isOwner)
-          OutlinedButton.icon(
+          DuoButton(
+            label: 'Stop group',
+            icon: Icons.delete_outline_rounded,
+            kind: DuoButtonKind.danger,
+            expand: true,
             onPressed: () => stopGroup(context),
-            icon: const Icon(Icons.delete_outline, color: Color(0xFFE05545)),
-            label: const Text('Stop group', style: TextStyle(color: Color(0xFFE05545))),
           )
         else
-          OutlinedButton.icon(
+          DuoButton(
+            label: 'Leave group',
+            icon: Icons.logout_rounded,
+            kind: DuoButtonKind.secondary,
+            expand: true,
             onPressed: () => leave(context),
-            icon: const Icon(Icons.logout),
-            label: const Text('Leave group'),
           ),
       ],
     );

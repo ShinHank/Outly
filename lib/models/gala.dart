@@ -23,6 +23,7 @@ class Gala {
     this.weatherCode = -1,
     this.thumbnail = '',
     this.planColor = 0,
+    this.planStyle = 0,
     this.participantIds = const [],
     this.expenses = const [],
   }) : id = id ?? DateTime.now().microsecondsSinceEpoch.toString();
@@ -47,8 +48,11 @@ class Gala {
   /// Base64 PNG of the plan image, captured when the gala is saved.
   final String thumbnail;
 
-  /// Background colour of the plan image (ARGB). 0 means the default green.
+  /// Background colour of the plan image (ARGB). 0 means the default blue.
   final int planColor;
+
+  /// Design of the plan image: 0 Classic, 1 Duo, 2 Pop, 3 Clean.
+  final int planStyle;
   final List<String> participantIds;
 
   final List<Expense> expenses;
@@ -127,6 +131,7 @@ class Gala {
     List<String>? participantIds,
     String? thumbnail,
     int? planColor,
+    int? planStyle,
   }) => Gala(
     id: id,
     name: name,
@@ -143,6 +148,7 @@ class Gala {
     weatherCode: weatherCode ?? this.weatherCode,
     thumbnail: thumbnail ?? this.thumbnail,
     planColor: planColor ?? this.planColor,
+    planStyle: planStyle ?? this.planStyle,
     participantIds: participantIds ?? this.participantIds,
     expenses: expenses ?? this.expenses,
   );
@@ -163,6 +169,7 @@ class Gala {
     'weatherCode': weatherCode,
     'thumbnail': thumbnail,
     'planColor': planColor,
+    'planStyle': planStyle,
     'participantIds': participantIds,
     'expenses': expenses.map((item) => item.toJson()).toList(),
   };
@@ -198,6 +205,7 @@ class Gala {
       weatherCode: (json['weatherCode'] as num?)?.toInt() ?? -1,
       thumbnail: json['thumbnail'] as String? ?? '',
       planColor: (json['planColor'] as num?)?.toInt() ?? 0,
+      planStyle: (json['planStyle'] as num?)?.toInt() ?? 0,
       participantIds: ((json['participantIds'] as List?) ?? [])
           .cast<String>(),
       expenses: ((json['expenses'] as List?) ?? [])

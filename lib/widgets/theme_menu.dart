@@ -2,6 +2,15 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
 import '../theme/theme_controller.dart';
+import 'duo.dart';
+
+/// Opens the theme sheet (mode, accent colour, black background).
+Future<void> showThemeSheet(BuildContext context) => showModalBottomSheet<void>(
+  context: context,
+  showDragHandle: true,
+  isScrollControlled: true,
+  builder: (_) => const _ThemeSheet(),
+);
 
 /// App bar button that opens the theme sheet.
 class ThemeMenuButton extends StatelessWidget {
@@ -11,12 +20,7 @@ class ThemeMenuButton extends StatelessWidget {
   Widget build(BuildContext context) => IconButton(
     tooltip: 'Theme',
     icon: const Icon(Icons.palette_outlined),
-    onPressed: () => showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (_) => const _ThemeSheet(),
-    ),
+    onPressed: () => showThemeSheet(context),
   );
 }
 
@@ -29,19 +33,42 @@ class _ThemeSheet extends StatefulWidget {
 
 class _ThemeSheetState extends State<_ThemeSheet> {
   static const _modes = [
-    (ThemeMode.system, 'System', Icons.brightness_auto_outlined),
-    (ThemeMode.light, 'Light', Icons.light_mode_outlined),
-    (ThemeMode.dark, 'Dark', Icons.dark_mode_outlined),
+    (ThemeMode.system, 'System'),
+    (ThemeMode.light, 'Light'),
+    (ThemeMode.dark, 'Dark'),
   ];
 
   /// True while the custom colour sliders are open.
   late bool editingCustom = themeController.value.isCustomAccent;
 
-  TextStyle _label(BuildContext context) => TextStyle(
-    color: context.muted,
-    fontWeight: FontWeight.w700,
-    fontSize: 13,
+  TextStyle _label(BuildContext context) => duoText(
+    size: 13,
+    weight: FontWeight.w900,
+    color: context.duo.muted,
+    letterSpacing: 1.2,
   );
+
+  /// A card row with a title and a switch.
+  Widget _toggle(String title, bool value, ValueChanged<bool> onChanged) =>
+      DuoCard(
+        sound: null,
+        padding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                title,
+                style: duoText(
+                  size: 16,
+                  weight: FontWeight.w800,
+                  color: context.duo.text,
+                ),
+              ),
+            ),
+            Switch(value: value, onChanged: onChanged),
+          ],
+        ),
+      );
 
   @override
   Widget build(BuildContext context) => SafeArea(
@@ -54,10 +81,14 @@ class _ThemeSheetState extends State<_ThemeSheet> {
           children: [
             Row(
               children: [
-                const Expanded(
+                Expanded(
                   child: Text(
                     'Theme',
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+                    style: duoText(
+                      size: 24,
+                      weight: FontWeight.w900,
+                      color: context.duo.text,
+                    ),
                   ),
                 ),
                 TextButton(
@@ -65,47 +96,49 @@ class _ThemeSheetState extends State<_ThemeSheet> {
                     setState(() => editingCustom = false);
                     themeController.reset();
                   },
-                  child: const Text('Reset'),
+                  child: Text(
+                    'RESET',
+                    style: duoText(
+                      size: 14,
+                      weight: FontWeight.w900,
+                      color: context.accent,
+                      letterSpacing: 0.8,
+                    ),
+                  ),
                 ),
               ],
             ),
             const SizedBox(height: 12),
-            Text('Appearance', style: _label(context)),
+            Text('APPEARANCE', style: _label(context)),
             const SizedBox(height: 8),
-            SizedBox(
-              width: double.infinity,
-              child: SegmentedButton<ThemeMode>(
-                showSelectedIcon: false,
-                style: SegmentedButton.styleFrom(
-                  selectedBackgroundColor: context.soft,
-                  selectedForegroundColor: context.brandColor,
-                  foregroundColor: context.muted,
-                  side: BorderSide(color: context.border),
-                ),
-                segments: [
-                  for (final mode in _modes)
-                    ButtonSegment(
-                      value: mode.$1,
-                      label: Text(mode.$2),
-                      icon: Icon(mode.$3, size: 18),
+            Row(
+              children: [
+                for (var i = 0; i < _modes.length; i++) ...[
+                  if (i > 0) const SizedBox(width: 8),
+                  Expanded(
+                    child: DuoChoice(
+                      label: _modes[i].$2,
+                      selected: settings.mode == _modes[i].$1,
+                      onTap: () => themeController.setMode(_modes[i].$1),
                     ),
+                  ),
                 ],
-                selected: {settings.mode},
-                onSelectionChanged: (value) =>
-                    themeController.setMode(value.first),
-              ),
+              ],
             ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              value: settings.pureBlack,
-              onChanged: themeController.setPureBlack,
-              title: const Text(
-                'Pure black dark mode',
-                style: TextStyle(fontWeight: FontWeight.w700),
-              ),
+            const SizedBox(height: 16),
+            _toggle(
+              'Pure black dark mode',
+              settings.pureBlack,
+              themeController.setPureBlack,
             ),
             const SizedBox(height: 10),
-            Text('Accent colour', style: _label(context)),
+            _toggle(
+              'Show Abunis (mascot)',
+              settings.showMascot,
+              themeController.setShowMascot,
+            ),
+            const SizedBox(height: 20),
+            Text('ACCENT COLOUR', style: _label(context)),
             const SizedBox(height: 12),
             Wrap(
               spacing: 14,

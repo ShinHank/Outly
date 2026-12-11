@@ -12,6 +12,7 @@ import '../core/capture.dart';
 import '../core/constants.dart';
 import '../core/format.dart';
 import '../core/links.dart';
+import '../core/mascot_tips.dart';
 import '../core/route_planner.dart';
 import '../core/schedule.dart';
 import '../models/expense.dart';
@@ -23,9 +24,11 @@ import '../services/api_service.dart';
 import '../services/local_store.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
+import '../widgets/duo.dart';
 import '../services/people.dart';
 import '../widgets/expense_dialog.dart';
 import '../widgets/group_actions.dart';
+import '../widgets/mascot.dart';
 import '../widgets/plan_card.dart';
 import 'gala_editor.dart';
 import 'group_page.dart';
@@ -200,6 +203,41 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
     }
   }
 
+  /// A titled block with a coloured icon badge, used for every section.
+  Widget block(
+    String title,
+    List<Widget> children, {
+    required IconData icon,
+    required Color color,
+    Widget? trailing,
+  }) => Padding(
+    padding: const EdgeInsets.only(top: 30),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            DuoIconBadge(icon: icon, color: color, size: 36),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                title,
+                style: duoText(
+                  size: 21,
+                  weight: FontWeight.w900,
+                  color: context.duo.text,
+                ),
+              ),
+            ),
+            if (trailing != null) trailing,
+          ],
+        ),
+        const SizedBox(height: 14),
+        ...children,
+      ],
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final invited = [
@@ -208,9 +246,15 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
       if (!widget.shared) selfParticipant(),
       ...widget.people.where((person) => gala.participantIds.contains(person.id)),
     ];
+    final accent = context.accent;
     return Scaffold(
       appBar: AppBar(
-        title: Text(gala.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+        title: Text(
+          gala.name,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: duoText(size: 20, weight: FontWeight.w900),
+        ),
         actions: [
           if (!widget.readOnly)
             IconButton(
@@ -222,102 +266,175 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
       ),
       // A plain scroll view keeps the plan image built so it can be shared.
       body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 4, 20, 40),
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 48),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             headerCard(),
             GroupQuickActions(galaId: gala.id, onOpen: openGroup),
-            section('Locations', locationWidgets(), icon: Icons.place_outlined),
+            block(
+              'Locations',
+              locationWidgets(),
+              icon: Icons.place_rounded,
+              color: accent,
+            ),
             if (gala.plan.trim().isNotEmpty)
-              section('Plan', [
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Text(
-                      gala.plan.trim(),
-                      style: const TextStyle(height: 1.45),
-                    ),
-                  ),
-                ),
-              ], icon: Icons.notes_outlined),
-            section(
+              block(
+                'Plan',
+                [planNote()],
+                icon: Icons.notes_rounded,
+                color: Duo.orange,
+              ),
+            block(
               'Participants',
               participantWidgets(invited),
-              icon: Icons.people_outline,
+              icon: Icons.people_alt_rounded,
+              color: Duo.purple,
             ),
-            section(
+            block(
               'Expenses',
               expenseWidgets(invited),
-              icon: Icons.payments_outlined,
+              icon: Icons.payments_rounded,
+              color: Duo.green,
             ),
-            section('Plan image', [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(20),
-                child: RepaintBoundary(
-                  key: planKey,
-                  child: PlanCard(
-                    name: gala.name,
-                    date: gala.date,
-                    endDate: gala.endDate,
-                    guests: [
-                      for (final person in invited)
-                        if (person.name.trim().isNotEmpty) person.name.trim(),
-                    ],
-                    locations: gala.places,
-                    tags: gala.tags,
-                    plan: gala.plan,
-                    weatherText: liveWeather?.summary ?? gala.weather,
+            block(
+              'Plan image',
+              [
+                // The mascot peeks over the card's edge. He is outside the
+                // RepaintBoundary below, so he is never part of the shared or
+                // saved plan image.
+                MascotPeek(
+                  tip: galaTip(
+                    start: gala.startDay,
+                    last: gala.lastDay,
                     weatherCode: liveWeather?.code ?? gala.weatherCode,
-                    background: gala.planColor,
-                    status: gala.status,
                   ),
-                ),
-              ),
-              if (!widget.readOnly) ...[
-                const SizedBox(height: 12),
-                PlanBackgroundPicker(
-                  value: gala.planColor,
-                  onChanged: changePlanColor,
-                ),
-              ],
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: FilledButton.icon(
-                      onPressed: shareImage,
-                      icon: const Icon(Icons.share_outlined),
-                      label: const Text('Share image'),
+                  child: DuoSurface(
+                    radius: 22,
+                    depth: 4,
+                    child: RepaintBoundary(
+                      key: planKey,
+                      child: PlanCard(
+                        name: gala.name,
+                        date: gala.date,
+                        endDate: gala.endDate,
+                        guests: [
+                          for (final person in invited)
+                            if (person.name.trim().isNotEmpty) person.name.trim(),
+                        ],
+                        locations: gala.places,
+                        tags: gala.tags,
+                        plan: gala.plan,
+                        weatherText: liveWeather?.summary ?? gala.weather,
+                        weatherCode: liveWeather?.code ?? gala.weatherCode,
+                        background: gala.planColor,
+                        style: gala.planStyle,
+                        status: gala.status,
+                      ),
                     ),
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: downloadImage,
-                      icon: const Icon(Icons.download_outlined),
-                      label: const Text('Download'),
-                    ),
+                ),
+                if (!widget.readOnly) ...[
+                  const SizedBox(height: 12),
+                  PlanDesignPicker(
+                    value: gala.planStyle,
+                    color: gala.planColor,
+                    onChanged: changePlanStyle,
+                  ),
+                  const SizedBox(height: 12),
+                  PlanBackgroundPicker(
+                    value: gala.planColor,
+                    onChanged: changePlanColor,
                   ),
                 ],
-              ),
-            ], icon: Icons.image_outlined),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(
+                      child: DuoButton(
+                        label: 'Share image',
+                        icon: Icons.ios_share_rounded,
+                        dense: true,
+                        expand: true,
+                        onPressed: shareImage,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: DuoButton(
+                        label: 'Download',
+                        icon: Icons.download_rounded,
+                        kind: DuoButtonKind.secondary,
+                        dense: true,
+                        expand: true,
+                        onPressed: downloadImage,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+              icon: Icons.image_rounded,
+              color: accent,
+            ),
           ],
         ),
       ),
     );
   }
 
+  /// The plan text, set in a note card with a coloured edge.
+  Widget planNote() => DuoCard(
+    padding: const EdgeInsets.fromLTRB(16, 16, 18, 16),
+    child: IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            width: 5,
+            decoration: BoxDecoration(
+              color: Duo.orange,
+              borderRadius: BorderRadius.circular(3),
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Text(
+              gala.plan.trim(),
+              style: duoText(
+                size: 16,
+                weight: FontWeight.w600,
+                color: context.duo.text,
+                height: 1.5,
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+
   /// Changes the plan image background and refreshes the saved thumbnail so
   /// the card on the home screen matches.
   Future<void> changePlanColor(int value) async {
     if (value == gala.planColor) return;
-    setState(() => gala = gala.copyWith(planColor: value));
-    var updated = gala;
+    await changeLook(gala.copyWith(planColor: value));
+  }
+
+  /// Changes the plan image design and refreshes the saved thumbnail.
+  Future<void> changePlanStyle(int value) async {
+    if (value == gala.planStyle) return;
+    await changeLook(gala.copyWith(planStyle: value));
+  }
+
+  Future<void> changeLook(Gala next) async {
+    setState(() => gala = next);
+    var updated = next;
     try {
+      // Wait a frame so the card is redrawn in the new design first.
+      await WidgetsBinding.instance.endOfFrame;
       final bytes = await capturePng(planKey, width: 320);
       if (bytes != null) {
-        updated = gala.copyWith(thumbnail: base64Encode(bytes));
+        updated = next.copyWith(thumbnail: base64Encode(bytes));
       }
     } on Exception {
       // Keep the old thumbnail if capturing fails.
@@ -419,113 +536,288 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
     }
   }
 
+  Widget expenseEmpty() => DuoCard(
+    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+    child: SizedBox(
+      width: double.infinity,
+      child: Column(
+        children: [
+          const DuoIconBadge(
+            icon: Icons.receipt_long_rounded,
+            color: Duo.green,
+            size: 56,
+          ),
+          const SizedBox(height: 12),
+          Text(
+            'No expenses yet',
+            style: duoText(
+              size: 18,
+              weight: FontWeight.w900,
+              color: context.duo.text,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Add what was paid and who it is split between.',
+            textAlign: TextAlign.center,
+            style: duoText(
+              size: 14,
+              weight: FontWeight.w600,
+              color: context.duo.muted,
+              height: 1.35,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  Widget expenseTotal(double total) => DuoSurface(
+    color: Duo.green,
+    borderColor: Duo.green,
+    lipColor: Duo.greenDeep,
+    radius: 20,
+    depth: 4,
+    padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+    child: Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'TOTAL SPENT',
+                style: duoText(
+                  size: 12,
+                  weight: FontWeight.w900,
+                  color: Colors.white.withValues(alpha: 0.85),
+                  letterSpacing: 1.4,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                money(total),
+                style: duoText(
+                  size: 32,
+                  weight: FontWeight.w900,
+                  color: Colors.white,
+                  height: 1.05,
+                ),
+              ),
+            ],
+          ),
+        ),
+        Container(
+          width: 48,
+          height: 48,
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.22),
+            shape: BoxShape.circle,
+          ),
+          child: const Icon(
+            Icons.receipt_long_rounded,
+            color: Colors.white,
+            size: 26,
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Widget expenseRow(List<Participant> invited, Expense e, {required bool last}) {
+    final duo = context.duo;
+    final ways = e.splitWith.length;
+    return Dismissible(
+      key: ValueKey('expense-${e.id}'),
+      direction: DismissDirection.endToStart,
+      background: const SwipeDeleteBackground(),
+      onDismissed: (_) => deleteExpense(e),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => editExpense(invited, e),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          decoration: BoxDecoration(
+            color: duo.card,
+            border: last
+                ? null
+                : Border(bottom: BorderSide(color: duo.border, width: 2)),
+          ),
+          child: Row(
+            children: [
+              const DuoIconBadge(
+                icon: Icons.shopping_bag_rounded,
+                color: Duo.green,
+                size: 42,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      e.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: duoText(
+                        size: 16,
+                        weight: FontWeight.w800,
+                        color: duo.text,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Paid by ${nameOf(e.paidBy)} · split $ways way${ways == 1 ? '' : 's'}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: duoText(
+                        size: 13,
+                        weight: FontWeight.w600,
+                        color: duo.muted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                money(e.amount),
+                style: duoText(
+                  size: 16,
+                  weight: FontWeight.w900,
+                  color: duo.text,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget owesRow(Transfer t, {required bool last}) {
+    final duo = context.duo;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        border: last
+            ? null
+            : Border(bottom: BorderSide(color: duo.border, width: 2)),
+      ),
+      child: Row(
+        children: [
+          DuoIconBadge(
+            icon: Icons.arrow_forward_rounded,
+            color: context.accent,
+            size: 40,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              '${nameOf(t.from)} owes ${nameOf(t.to)}',
+              style: duoText(
+                size: 15.5,
+                weight: FontWeight.w800,
+                color: duo.text,
+              ),
+            ),
+          ),
+          Text(
+            money(t.amount),
+            style: duoText(
+              size: 16,
+              weight: FontWeight.w900,
+              color: context.accent,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   List<Widget> expenseWidgets(List<Participant> invited) {
     final expenses = gala.expenses;
     final total = expenses.fold<double>(0, (sum, e) => sum + e.amount);
     final transfers = settle(balances(expenses));
     return [
       if (expenses.isEmpty)
-        const MessageCard(
-          'No expenses yet. Add what was paid and who it is split between.',
-        )
-      else
-        Card(
+        expenseEmpty()
+      else ...[
+        expenseTotal(total),
+        const SizedBox(height: 14),
+        DuoCard(
+          padding: EdgeInsets.zero,
           child: Column(
             children: [
-              for (final e in expenses)
-                Dismissible(
-                  key: ValueKey('expense-${e.id}'),
-                  direction: DismissDirection.endToStart,
-                  background: const SwipeDeleteBackground(),
-                  onDismissed: (_) => deleteExpense(e),
-                  child: ListTile(
-                  dense: true,
-                  title: Text(
-                    e.title,
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                  subtitle: Text(
-                    'Paid by ${nameOf(e.paidBy)} · split ${e.splitWith.length} way${e.splitWith.length == 1 ? '' : 's'}',
-                  ),
-                  trailing: Text(
-                    money(e.amount),
-                    style: const TextStyle(fontWeight: FontWeight.w800),
-                  ),
-                  onTap: () => editExpense(invited, e),
-                  ),
-                ),
+              for (var i = 0; i < expenses.length; i++)
+                expenseRow(invited, expenses[i], last: i == expenses.length - 1),
             ],
           ),
         ),
-      if (expenses.isNotEmpty) ...[
-        const SizedBox(height: 12),
+        const SizedBox(height: 22),
         Text(
-          'Total ${money(total)}',
-          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
-        ),
-      ],
-      if (expenses.isNotEmpty) ...[
-        const SizedBox(height: 16),
-        const Text(
           'Who owes who',
-          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+          style: duoText(
+            size: 17,
+            weight: FontWeight.w900,
+            color: context.duo.text,
+          ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 10),
         if (transfers.isEmpty)
-          const MessageCard('Everyone is settled up.')
+          DuoCard(
+            child: Row(
+              children: [
+                const DuoIconBadge(
+                  icon: Icons.check_rounded,
+                  color: Duo.green,
+                  size: 40,
+                ),
+                const SizedBox(width: 12),
+                Text(
+                  'Everyone is settled up.',
+                  style: duoText(
+                    size: 15.5,
+                    weight: FontWeight.w800,
+                    color: context.duo.text,
+                  ),
+                ),
+              ],
+            ),
+          )
         else
-          Card(
+          DuoCard(
+            padding: EdgeInsets.zero,
             child: Column(
               children: [
-                for (var i = 0; i < transfers.length; i++) ...[
-                  if (i > 0) const Divider(),
-                  ListTile(
-                    leading: CircleAvatar(
-                      backgroundColor: context.soft,
-                      child: Icon(
-                        Icons.arrow_forward_rounded,
-                        size: 20,
-                        color: context.brandColor,
-                      ),
-                    ),
-                    title: Text(
-                      '${nameOf(transfers[i].from)} owes ${nameOf(transfers[i].to)}',
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                    trailing: Text(
-                      money(transfers[i].amount),
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 16,
-                      ),
-                    ),
-                  ),
-                ],
+                for (var i = 0; i < transfers.length; i++)
+                  owesRow(transfers[i], last: i == transfers.length - 1),
               ],
             ),
           ),
       ],
-      const SizedBox(height: 12),
+      const SizedBox(height: 14),
       Row(
         children: [
           Expanded(
-            child: FilledButton.tonalIcon(
+            child: DuoButton(
+              label: 'Add expense',
+              icon: Icons.add_rounded,
+              dense: true,
+              expand: true,
               onPressed: () => editExpense(invited),
-              style: FilledButton.styleFrom(
-                backgroundColor: context.soft,
-                foregroundColor: context.brandColor,
-              ),
-              icon: const Icon(Icons.add),
-              label: const Text('Add expense'),
             ),
           ),
           if (expenses.isNotEmpty) ...[
             const SizedBox(width: 10),
             Expanded(
-              child: OutlinedButton.icon(
+              child: DuoButton(
+                label: 'Share',
+                icon: Icons.ios_share_rounded,
+                kind: DuoButtonKind.secondary,
+                dense: true,
+                expand: true,
                 onPressed: shareExpenses,
-                icon: const Icon(Icons.share_outlined),
-                label: const Text('Share'),
               ),
             ),
           ],
@@ -534,72 +826,207 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
     ];
   }
 
-  Widget headerCard() {
-    final weatherText = liveWeather?.summary ?? gala.weather;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                statusPill(gala.status),
-                const SizedBox(width: 8),
-                pill(
-                  whenLabel(gala.date, gala.endDate),
-                  color: context.muted,
-                  icon: Icons.schedule,
-                ),
-              ],
+  Widget heroChip(IconData icon, String text) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+    decoration: BoxDecoration(
+      color: Colors.white.withValues(alpha: 0.2),
+      borderRadius: BorderRadius.circular(14),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, size: 18, color: Colors.white),
+        const SizedBox(width: 7),
+        Flexible(
+          child: Text(
+            text,
+            style: duoText(
+              size: 14,
+              weight: FontWeight.w800,
+              color: Colors.white,
+              height: 1.2,
             ),
-            const SizedBox(height: 12),
-            Text(
-              gala.name,
-              style: const TextStyle(
-                fontWeight: FontWeight.w900,
-                fontSize: 26,
-                height: 1.1,
-                letterSpacing: -0.5,
-              ),
-            ),
-            const SizedBox(height: 4),
-            infoRow(
-              Icons.calendar_month_outlined,
-              gala.isMultiDay
-                  ? '${longDateRange(gala.date, gala.endDate)} · ${gala.dayCount} days'
-                  : longDate(gala.date),
-            ),
-            if (gala.places.isNotEmpty)
-              infoRow(
-                Icons.location_on_outlined,
-                gala.places.map((p) => shortName(p.name)).join(' · '),
-              ),
-            if (weatherText.isNotEmpty)
-              infoRow(
-                liveWeather?.icon ?? weatherIconFor(gala.weatherCode),
-                weatherText,
-              ),
-            const SizedBox(height: 10),
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton.icon(
-                onPressed: addToCalendar,
-                icon: const Icon(Icons.edit_calendar_outlined),
-                label: const Text('Add to calendar'),
-              ),
-            ),
-            if (gala.tags.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 14),
-                child: Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: gala.tags.map((tag) => pill(tag)).toList(),
-                ),
-              ),
-          ],
+          ),
         ),
+      ],
+    ),
+  );
+
+  Widget heroLine(IconData icon, String text) => Padding(
+    padding: const EdgeInsets.only(top: 9),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, size: 20, color: Colors.white.withValues(alpha: 0.92)),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            text,
+            style: duoText(
+              size: 15.5,
+              weight: FontWeight.w800,
+              color: Colors.white,
+              height: 1.25,
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Widget headerCard() {
+    final accent = context.accent;
+    final weatherText = liveWeather?.summary ?? gala.weather;
+    final places = gala.places;
+    final until = daysUntil(gala.date);
+    return DuoSurface(
+      color: accent,
+      borderColor: accent,
+      lipColor: duoShade(accent, 0.14),
+      radius: 24,
+      depth: 6,
+      child: Stack(
+        children: [
+          Positioned(
+            right: -34,
+            top: -34,
+            child: Container(
+              width: 130,
+              height: 130,
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.12),
+                shape: BoxShape.circle,
+              ),
+            ),
+          ),
+          Positioned(
+            left: -26,
+            bottom: -46,
+            child: Container(
+              width: 110,
+              height: 110,
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: 0.07),
+                shape: BoxShape.circle,
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(20),
+            child: SizedBox(
+              width: double.infinity,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(30),
+                        ),
+                        child: Text(
+                          gala.status.toUpperCase(),
+                          style: duoText(
+                            size: 12,
+                            weight: FontWeight.w900,
+                            color: accent,
+                            letterSpacing: 1.2,
+                          ),
+                        ),
+                      ),
+                      const Spacer(),
+                      if (until >= 0)
+                        Text(
+                          countdown(gala.date).toUpperCase(),
+                          style: duoText(
+                            size: 12.5,
+                            weight: FontWeight.w900,
+                            color: Colors.white.withValues(alpha: 0.9),
+                            letterSpacing: 1.2,
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    gala.name,
+                    style: duoText(
+                      size: 32,
+                      weight: FontWeight.w900,
+                      color: Colors.white,
+                      height: 1.06,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  heroLine(
+                    Icons.calendar_month_rounded,
+                    gala.isMultiDay
+                        ? '${longDateRange(gala.date, gala.endDate)} · ${gala.dayCount} days'
+                        : longDate(gala.date),
+                  ),
+                  if (places.isNotEmpty)
+                    heroLine(
+                      Icons.location_on_rounded,
+                      places.map((p) => shortName(p.name)).join(' · '),
+                    ),
+                  if (weatherText.isNotEmpty) ...[
+                    const SizedBox(height: 14),
+                    heroChip(
+                      liveWeather?.icon ?? weatherIconFor(gala.weatherCode),
+                      weatherText,
+                    ),
+                  ],
+                  if (gala.tags.isNotEmpty) ...[
+                    const SizedBox(height: 16),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final tag in gala.tags)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.7),
+                                width: 1.5,
+                              ),
+                              borderRadius: BorderRadius.circular(30),
+                            ),
+                            child: Text(
+                              tag,
+                              style: duoText(
+                                size: 13,
+                                weight: FontWeight.w800,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                  const SizedBox(height: 18),
+                  DuoButton(
+                    label: 'Add to calendar',
+                    icon: Icons.edit_calendar_rounded,
+                    kind: DuoButtonKind.onColor,
+                    dense: true,
+                    expand: true,
+                    onPressed: addToCalendar,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -684,8 +1111,8 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
         .toList();
     return [
       RepaintBoundary(
-        child: ClipRRect(
-        borderRadius: BorderRadius.circular(20),
+        child: DuoSurface(
+        radius: 20,
         child: SizedBox(
           height: 220,
           child: Stack(
@@ -780,78 +1207,155 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
             label: const Text('Optimize route'),
           ),
         ),
-      Card(
-        child: Column(
+      stopTimeline(places, points),
+    ];
+  }
+
+  /// The stops as a timeline: numbered badges on a rail, time above the name.
+  Widget stopTimeline(List<GalaLocation> places, List<LatLng> points) {
+    final rows = <Widget>[];
+    for (var i = 0; i < places.length; i++) {
+      final newDay =
+          gala.isMultiDay &&
+          (i == 0 ||
+              stopDay(places[i], gala.date) !=
+                  stopDay(places[i - 1], gala.date));
+      if (newDay) {
+        rows.add(
+          Padding(
+            padding: EdgeInsets.only(bottom: 10, top: i == 0 ? 0 : 6),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: DuoTag(
+                dayLabel(stopDay(places[i], gala.date), gala.date),
+                color: context.accent,
+              ),
+            ),
+          ),
+        );
+      }
+      rows.add(stopRow(i, places, points));
+    }
+    return DuoCard(
+      padding: const EdgeInsets.fromLTRB(16, 16, 8, 6),
+      child: Column(children: rows),
+    );
+  }
+
+  Widget stopRow(int i, List<GalaLocation> places, List<LatLng> points) {
+    final place = places[i];
+    final accent = context.accent;
+    final duo = context.duo;
+    final last = i == places.length - 1;
+    final time = place.time.isEmpty ? '' : timeLabel(place.time);
+    final short = shortName(place.name);
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      // One clear action: tap a stop to choose what to do with it.
+      onTap: () => showStopActions(i, points),
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            for (var i = 0; i < places.length; i++) ...[
-              if (gala.isMultiDay &&
-                  (i == 0 ||
-                      stopDay(places[i], gala.date) !=
-                          stopDay(places[i - 1], gala.date)))
+            Column(
+              children: [
                 Container(
-                  width: double.infinity,
-                  color: context.soft,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 8,
+                  width: 34,
+                  height: 34,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: accent,
+                    shape: BoxShape.circle,
                   ),
                   child: Text(
-                    dayLabel(stopDay(places[i], gala.date), gala.date),
-                    style: TextStyle(
-                      color: context.brandColor,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 13,
+                    '${i + 1}',
+                    style: duoText(
+                      size: 16,
+                      weight: FontWeight.w900,
+                      color: Colors.white,
                     ),
                   ),
                 ),
-              ListTile(
-                dense: true,
-                leading: CircleAvatar(
-                  radius: 14,
-                  backgroundColor: context.brandColor,
-                  foregroundColor: context.onBrand,
-                  child: Text('${i + 1}'),
-                ),
-                title: Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        places[i].time.isEmpty
-                            ? shortName(places[i].name)
-                            : '${timeLabel(places[i].time)} · ${shortName(places[i].name)}',
-                        style: const TextStyle(fontWeight: FontWeight.w700),
+                if (!last)
+                  Expanded(
+                    child: Container(
+                      width: 3,
+                      margin: const EdgeInsets.symmetric(vertical: 4),
+                      decoration: BoxDecoration(
+                        color: accent.withValues(alpha: 0.25),
+                        borderRadius: BorderRadius.circular(2),
                       ),
                     ),
-                    if (i == gala.primaryIndex && places.length > 1)
+                  ),
+              ],
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Padding(
+                padding: EdgeInsets.only(top: 2, bottom: last ? 10 : 20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (time.isNotEmpty)
+                      Text(
+                        time,
+                        style: duoText(
+                          size: 12.5,
+                          weight: FontWeight.w900,
+                          color: accent,
+                          letterSpacing: 0.4,
+                        ),
+                      ),
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            short,
+                            style: duoText(
+                              size: 17,
+                              weight: FontWeight.w800,
+                              color: duo.text,
+                              height: 1.2,
+                            ),
+                          ),
+                        ),
+                        if (i == gala.primaryIndex && places.length > 1)
+                          Padding(
+                            padding: const EdgeInsets.only(left: 6),
+                            child: Icon(
+                              Icons.star_rounded,
+                              size: 18,
+                              color: Duo.yellow,
+                            ),
+                          ),
+                      ],
+                    ),
+                    if (short != place.name)
                       Padding(
-                        padding: const EdgeInsets.only(left: 6),
-                        child: Tooltip(
-                          message: 'Primary location',
-                          child: Icon(
-                            Icons.star_rounded,
-                            size: 16,
-                            color: context.brandColor,
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Text(
+                          place.name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: duoText(
+                            size: 13,
+                            weight: FontWeight.w600,
+                            color: duo.muted,
                           ),
                         ),
                       ),
                   ],
                 ),
-                subtitle: shortName(places[i].name) == places[i].name
-                    ? null
-                    : Text(
-                        places[i].name,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                trailing: Icon(Icons.more_horiz, color: context.muted),
-                // One clear action: tap a stop to choose what to do with it.
-                onTap: () => showStopActions(i, points),
               ),
-            ],
+            ),
+            Padding(
+              padding: const EdgeInsets.only(top: 4, left: 4),
+              child: Icon(Icons.more_horiz_rounded, color: duo.muted),
+            ),
           ],
         ),
       ),
-    ];
+    );
   }
 
   /// Takes someone off this gala's guest list. They stay in "Your people".
@@ -886,51 +1390,104 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
     }
   }
 
+  Widget participantRow(Participant person, int index, {required bool last}) {
+    final duo = context.duo;
+    final tone = Duo.tones[index % Duo.tones.length];
+    final isHost = person.id == hostId;
+    final sub = isHost
+        ? 'You'
+        : person.hasApp
+        ? 'Friend on Outly'
+        : (person.email.isEmpty ? 'Not on Outly' : person.email);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        border: last
+            ? null
+            : Border(bottom: BorderSide(color: duo.border, width: 2)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 46,
+            height: 46,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: tone.withValues(alpha: 0.2),
+              shape: BoxShape.circle,
+            ),
+            child: Text(
+              person.name.isEmpty ? '?' : person.name[0].toUpperCase(),
+              style: duoText(
+                size: 19,
+                weight: FontWeight.w900,
+                color: duoShade(tone, 0.18),
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  person.name.isEmpty ? 'Unnamed' : person.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: duoText(
+                    size: 16.5,
+                    weight: FontWeight.w800,
+                    color: duo.text,
+                  ),
+                ),
+                const SizedBox(height: 1),
+                Text(
+                  sub,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: duoText(
+                    size: 13,
+                    weight: FontWeight.w600,
+                    color: duo.muted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (isHost)
+            DuoTag('Host', color: context.accent)
+          else if (!widget.readOnly)
+            IconButton(
+              tooltip: 'Remove from this gala',
+              icon: Icon(Icons.person_remove_outlined, color: duo.muted),
+              onPressed: () => removeParticipant(person),
+            ),
+        ],
+      ),
+    );
+  }
+
   List<Widget> participantWidgets(List<Participant> invited) {
     if (invited.isEmpty) {
       return const [MessageCard('No participants yet.')];
     }
     return [
+      DuoCard(
+        padding: EdgeInsets.zero,
+        child: Column(
+          children: [
+            for (var i = 0; i < invited.length; i++)
+              participantRow(invited[i], i, last: i == invited.length - 1),
+          ],
+        ),
+      ),
       if (invited.length < 2 && !widget.shared)
         const Padding(
-          padding: EdgeInsets.only(bottom: 10),
+          padding: EdgeInsets.only(top: 12),
           child: HintText(
             'Just you so far. Tap the pencil to add friends or type a name.',
           ),
         ),
-      Card(
-        child: Column(
-          children: invited.map((person) {
-            return ListTile(
-              leading: CircleAvatar(
-                backgroundColor: context.soft,
-                child: Text(
-                  person.name.isEmpty ? '?' : person.name[0].toUpperCase(),
-                  style: TextStyle(
-                    color: context.brandColor,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-              title: Text(person.name.isEmpty ? 'Unnamed' : person.name),
-              subtitle: Text(
-                person.id == hostId
-                    ? 'You · host'
-                    : person.hasApp
-                    ? 'Friend on Outly'
-                    : (person.email.isEmpty ? 'Not on Outly' : person.email),
-              ),
-              trailing: widget.readOnly || person.id == hostId
-                  ? null
-                  : IconButton(
-                      tooltip: 'Remove from this gala',
-                      icon: const Icon(Icons.person_remove_outlined),
-                      onPressed: () => removeParticipant(person),
-                    ),
-            );
-          }).toList(),
-        ),
-      ),
     ];
   }
 }
