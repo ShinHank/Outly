@@ -6,25 +6,33 @@ import 'package:share_plus/share_plus.dart';
 import '../models/cloud_models.dart';
 import '../services/cloud.dart';
 import '../services/location_sharing.dart';
+import '../services/sfx.dart';
 import '../theme/app_theme.dart';
 import '../widgets/auth_form.dart';
 import '../widgets/common.dart';
+import '../widgets/duo.dart';
 
-/// Profile tab: sign in, edit your profile, your friend code.
+/// Profile tab: sign in, your profile, stats, your friend code.
 class ProfilePage extends StatelessWidget {
-  const ProfilePage({super.key});
+  const ProfilePage({
+    super.key,
+    this.galaCount = 0,
+    this.upcomingCount = 0,
+    this.peopleCount = 0,
+  });
+
+  /// Numbers for the statistics row, passed in by the home screen.
+  final int galaCount;
+  final int upcomingCount;
+  final int peopleCount;
 
   @override
   Widget build(BuildContext context) {
     final cloud = Cloud.instance;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 100),
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
       children: [
-        const Text(
-          'Profile',
-          style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900, letterSpacing: -0.5),
-        ),
-        const SizedBox(height: 18),
         if (!cloud.ready)
           MessageCard(cloud.initError)
         else
@@ -33,8 +41,13 @@ class ProfilePage extends StatelessWidget {
             initialData: cloud.user,
             builder: (context, snap) {
               final user = snap.data;
-              if (user == null) return const AuthForm();
-              return _SignedIn(user: user);
+              if (user == null) return const DuoEntrance(child: AuthForm());
+              return _SignedIn(
+                user: user,
+                galaCount: galaCount,
+                upcomingCount: upcomingCount,
+                peopleCount: peopleCount,
+              );
             },
           ),
       ],
@@ -42,9 +55,30 @@ class ProfilePage extends StatelessWidget {
   }
 }
 
+Widget _label(BuildContext context, String text) => Padding(
+  padding: const EdgeInsets.only(bottom: 10),
+  child: Text(
+    text,
+    style: duoText(
+      size: 13,
+      weight: FontWeight.w900,
+      color: context.duo.muted,
+      letterSpacing: 1.2,
+    ),
+  ),
+);
+
 class _SignedIn extends StatelessWidget {
-  const _SignedIn({required this.user});
+  const _SignedIn({
+    required this.user,
+    required this.galaCount,
+    required this.upcomingCount,
+    required this.peopleCount,
+  });
   final User user;
+  final int galaCount;
+  final int upcomingCount;
+  final int peopleCount;
 
   Future<void> editProfile(BuildContext context, UserProfile profile) async {
     final result = await showDialog<_ProfileEdit>(
@@ -58,11 +92,11 @@ class _SignedIn extends StatelessWidget {
         bio: result.bio,
         color: result.color,
       );
+      Sfx.instance.play(Sound.success);
     } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(Cloud.friendlyAuthError(e))));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(Cloud.friendlyAuthError(e))));
       }
     }
   }
@@ -86,71 +120,243 @@ class _SignedIn extends StatelessWidget {
             final name = profile.displayName.isEmpty
                 ? (user.email ?? 'Me').split('@').first
                 : profile.displayName;
-            return Card(
-              child: Padding(
-                padding: const EdgeInsets.all(18),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Avatar(name: name, colorValue: profile.colorValue, radius: 30),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                name,
-                                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
-                              ),
-                              Text(user.email ?? '', style: TextStyle(color: context.muted)),
-                            ],
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: 'Edit profile',
-                          icon: const Icon(Icons.edit_outlined),
-                          onPressed: () => editProfile(
-                            context,
-                            UserProfile(
-                              uid: profile.uid,
-                              displayName: name,
-                              email: profile.email,
-                              bio: profile.bio,
-                              colorValue: profile.colorValue,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    if (profile.bio.isNotEmpty) ...[
-                      const SizedBox(height: 12),
-                      Text(profile.bio, style: const TextStyle(height: 1.35)),
-                    ],
-                  ],
+            return DuoEntrance(
+              child: _Header(
+                name: name,
+                email: user.email ?? '',
+                bio: profile.bio,
+                colorValue: profile.colorValue,
+                onEdit: () => editProfile(
+                  context,
+                  UserProfile(
+                    uid: profile.uid,
+                    displayName: name,
+                    email: profile.email,
+                    bio: profile.bio,
+                    colorValue: profile.colorValue,
+                  ),
                 ),
               ),
             );
           },
         ),
-        const SizedBox(height: 12),
-        const FriendCodeCard(),
-        const SizedBox(height: 12),
-        if (!user.emailVerified) const _VerifyCard(),
-        const SizedBox(height: 12),
-        OutlinedButton.icon(
-          onPressed: () async {
-            // Stop sharing (and remove shared positions) while still signed in.
-            await LocationSharing.instance.stopAll();
-            await cloud.signOut();
-          },
-          icon: const Icon(Icons.logout),
-          label: const Text('Sign out'),
+        const SizedBox(height: 24),
+        DuoEntrance(
+          delay: const Duration(milliseconds: 90),
+          child: _Stats(
+            galas: galaCount,
+            upcoming: upcomingCount,
+            people: peopleCount,
+          ),
+        ),
+        const SizedBox(height: 24),
+        const DuoEntrance(
+          delay: Duration(milliseconds: 160),
+          child: FriendCodeCard(),
+        ),
+        if (!user.emailVerified) ...[
+          const SizedBox(height: 18),
+          const DuoEntrance(
+            delay: Duration(milliseconds: 230),
+            child: _VerifyCard(),
+          ),
+        ],
+        const SizedBox(height: 24),
+        DuoEntrance(
+          delay: const Duration(milliseconds: 300),
+          child: DuoButton(
+            label: 'Sign out',
+            icon: Icons.logout_rounded,
+            kind: DuoButtonKind.danger,
+            expand: true,
+            sound: Sound.remove,
+            onPressed: () async {
+              // Stop sharing (and remove shared positions) while still signed in.
+              await LocationSharing.instance.stopAll();
+              await cloud.signOut();
+            },
+          ),
         ),
       ],
     );
   }
+}
+
+/// Big avatar, name, email and bio, centred.
+class _Header extends StatelessWidget {
+  const _Header({
+    required this.name,
+    required this.email,
+    required this.bio,
+    required this.colorValue,
+    required this.onEdit,
+  });
+  final String name;
+  final String email;
+  final String bio;
+  final int colorValue;
+  final VoidCallback onEdit;
+
+  @override
+  Widget build(BuildContext context) {
+    final duo = context.duo;
+    final color = Color(colorValue);
+    return Column(
+      children: [
+        Container(
+          width: 104,
+          height: 104,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: color,
+            shape: BoxShape.circle,
+            border: Border.all(color: duo.bg, width: 5),
+            boxShadow: [
+              BoxShadow(
+                color: duoShade(color, 0.16),
+                offset: const Offset(0, 5),
+              ),
+            ],
+          ),
+          child: Text(
+            name.trim().isEmpty ? '?' : name.trim()[0].toUpperCase(),
+            style: duoText(
+              size: 48,
+              weight: FontWeight.w900,
+              color: Colors.white,
+            ),
+          ),
+        ),
+        const SizedBox(height: 18),
+        Text(
+          name,
+          textAlign: TextAlign.center,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: duoText(
+            size: 27,
+            weight: FontWeight.w900,
+            color: duo.text,
+            height: 1.1,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          email,
+          textAlign: TextAlign.center,
+          style: duoText(size: 14.5, weight: FontWeight.w700, color: duo.muted),
+        ),
+        if (bio.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Text(
+            bio,
+            textAlign: TextAlign.center,
+            style: duoText(
+              size: 15,
+              weight: FontWeight.w700,
+              color: duo.text,
+              height: 1.35,
+            ),
+          ),
+        ],
+        const SizedBox(height: 16),
+        DuoButton(
+          label: 'Edit profile',
+          icon: Icons.edit_rounded,
+          kind: DuoButtonKind.secondary,
+          dense: true,
+          onPressed: onEdit,
+        ),
+      ],
+    );
+  }
+}
+
+/// Three small stat cards with count-up numbers.
+class _Stats extends StatelessWidget {
+  const _Stats({
+    required this.galas,
+    required this.upcoming,
+    required this.people,
+  });
+  final int galas;
+  final int upcoming;
+  final int people;
+
+  Widget tile(
+    BuildContext context,
+    IconData icon,
+    Color color,
+    int value,
+    String label,
+  ) {
+    final duo = context.duo;
+    return Expanded(
+      child: DuoCard(
+        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 6),
+        child: SizedBox(
+          width: double.infinity,
+          child: Column(
+            children: [
+              DuoIconBadge(icon: icon, color: color, size: 40),
+              const SizedBox(height: 8),
+              DuoCountUp(
+                value: value,
+                style: duoText(
+                  size: 26,
+                  weight: FontWeight.w900,
+                  color: duo.text,
+                  height: 1.05,
+                ),
+              ),
+              const SizedBox(height: 2),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label.toUpperCase(),
+                  style: duoText(
+                    size: 11,
+                    weight: FontWeight.w900,
+                    color: duo.muted,
+                    letterSpacing: 0.8,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      _label(context, 'STATISTICS'),
+      Row(
+        children: [
+          tile(
+            context,
+            Icons.event_available_rounded,
+            Duo.orange,
+            galas,
+            'Galas',
+          ),
+          const SizedBox(width: 10),
+          tile(
+            context,
+            Icons.schedule_rounded,
+            Duo.greenDeep,
+            upcoming,
+            'Upcoming',
+          ),
+          const SizedBox(width: 10),
+          tile(context, Icons.people_alt_rounded, Duo.blue, people, 'People'),
+        ],
+      ),
+    ],
+  );
 }
 
 class _VerifyCard extends StatefulWidget {
@@ -166,10 +372,15 @@ class _VerifyCardState extends State<_VerifyCard> {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
 
   Future<void> check() async {
+    if (busy) return;
     setState(() => busy = true);
     try {
       await Cloud.instance.refreshUser();
-      if (!Cloud.instance.verified) say('Not verified yet. Open the link in the email first.');
+      if (Cloud.instance.verified) {
+        Sfx.instance.play(Sound.success);
+      } else {
+        say('Not verified yet. Open the link in the email first.');
+      }
     } catch (e) {
       say(Cloud.friendlyAuthError(e));
     } finally {
@@ -187,37 +398,83 @@ class _VerifyCardState extends State<_VerifyCard> {
   }
 
   @override
-  Widget build(BuildContext context) => Card(
-    child: Padding(
+  Widget build(BuildContext context) {
+    final duo = context.duo;
+    final tint = Color.alphaBlend(
+      Duo.orange.withValues(alpha: duo.dark ? 0.18 : 0.1),
+      duo.card,
+    );
+    final edge = Color.alphaBlend(Duo.orange.withValues(alpha: 0.6), duo.card);
+    return DuoSurface(
+      color: tint,
+      borderColor: edge,
+      lipColor: edge,
+      radius: 20,
+      depth: 4,
       padding: const EdgeInsets.all(18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(Icons.mark_email_unread_outlined, color: Color(0xFFD98A00)),
-              const SizedBox(width: 8),
-              const Text(
-                'Verify your email',
-                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+      child: SizedBox(
+        width: double.infinity,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const DuoIconBadge(
+                  icon: Icons.mark_email_unread_rounded,
+                  color: Duo.orange,
+                  size: 40,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'Verify your email',
+                    style: duoText(
+                      size: 19,
+                      weight: FontWeight.w900,
+                      color: duo.text,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Open the link we emailed you, then tap the button.',
+              style: duoText(
+                size: 14,
+                weight: FontWeight.w700,
+                color: duo.muted,
+                height: 1.3,
               ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              FilledButton(
-                onPressed: busy ? null : check,
-                child: const Text("I've verified"),
-              ),
-              const SizedBox(width: 8),
-              TextButton(onPressed: resend, child: const Text('Resend email')),
-            ],
-          ),
-        ],
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Expanded(
+                  child: DuoButton(
+                    label: busy ? 'Checking…' : "I've verified",
+                    dense: true,
+                    expand: true,
+                    onPressed: check,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: DuoButton(
+                    label: 'Resend email',
+                    kind: DuoButtonKind.secondary,
+                    dense: true,
+                    expand: true,
+                    onPressed: resend,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _ProfileEdit {
@@ -260,68 +517,115 @@ class _ProfileDialogState extends State<_ProfileDialog> {
       setState(() => nameError = 'Enter a name');
       return;
     }
-    Navigator.pop(context, _ProfileEdit(name.text.trim(), bio.text.trim(), color));
+    Navigator.pop(
+      context,
+      _ProfileEdit(name.text.trim(), bio.text.trim(), color),
+    );
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Edit profile'),
-    content: SingleChildScrollView(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          TextField(
-            controller: name,
-            textCapitalization: TextCapitalization.words,
-            decoration: InputDecoration(labelText: 'Name', errorText: nameError),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: bio,
-            maxLines: 3,
-            maxLength: 160,
-            decoration: const InputDecoration(labelText: 'About you (optional)'),
-          ),
-          const SizedBox(height: 8),
-          const Text('Colour', style: TextStyle(fontWeight: FontWeight.w700)),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 10,
-            runSpacing: 10,
-            children: [
-              for (final value in avatarColors)
-                GestureDetector(
-                  onTap: () => setState(() => color = value),
-                  child: Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: Color(value),
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: color == value ? context.onBrand : Colors.transparent,
-                        width: 3,
-                      ),
-                      boxShadow: color == value
-                          ? [BoxShadow(color: Color(value), blurRadius: 6)]
-                          : null,
-                    ),
-                    child: color == value
-                        ? const Icon(Icons.check, color: Colors.white, size: 18)
-                        : null,
-                  ),
-                ),
-            ],
-          ),
-        ],
+  Widget build(BuildContext context) {
+    final duo = context.duo;
+    return AlertDialog(
+      title: Text(
+        'Edit profile',
+        style: duoText(size: 22, weight: FontWeight.w900, color: duo.text),
       ),
-    ),
-    actions: [
-      TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-      FilledButton(onPressed: save, child: const Text('Save')),
-    ],
-  );
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const SizedBox(height: 4),
+            TextField(
+              controller: name,
+              textCapitalization: TextCapitalization.words,
+              style: duoFieldStyle(context),
+              decoration: duoInput(
+                context,
+                label: 'Name',
+                errorText: nameError,
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: bio,
+              maxLines: 3,
+              maxLength: 160,
+              style: duoFieldStyle(context),
+              decoration: duoInput(context, label: 'About you (optional)'),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'COLOUR',
+              style: duoText(
+                size: 13,
+                weight: FontWeight.w900,
+                color: duo.muted,
+                letterSpacing: 1.2,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                for (final value in avatarColors)
+                  GestureDetector(
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      Sfx.instance.play(Sound.select);
+                      setState(() => color = value);
+                    },
+                    child: AnimatedScale(
+                      scale: color == value ? 1.12 : 1,
+                      duration: const Duration(milliseconds: 220),
+                      curve: Curves.easeOutBack,
+                      child: Container(
+                        width: 38,
+                        height: 38,
+                        decoration: BoxDecoration(
+                          color: Color(value),
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: color == value
+                                ? duo.text
+                                : Colors.transparent,
+                            width: 3,
+                          ),
+                        ),
+                        child: color == value
+                            ? const Icon(
+                                Icons.check_rounded,
+                                color: Colors.white,
+                                size: 20,
+                              )
+                            : null,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(
+            'CANCEL',
+            style: duoText(
+              size: 14,
+              weight: FontWeight.w900,
+              color: duo.muted,
+              letterSpacing: 0.8,
+            ),
+          ),
+        ),
+        DuoButton(label: 'Save', dense: true, onPressed: save),
+      ],
+    );
+  }
 }
 
 /// Shows your own friend code with copy and share buttons.
@@ -332,65 +636,106 @@ class FriendCodeCard extends StatelessWidget {
   Widget build(BuildContext context) => StreamBuilder<UserProfile?>(
     stream: Cloud.instance.profileStream(),
     builder: (context, snap) {
+      final duo = context.duo;
+      final accent = context.brandColor;
       final code = snap.data?.friendCode ?? '';
       final pretty = prettyFriendCode(code);
-      return Card(
-        color: context.soft,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Your friend code',
-                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                code.isEmpty ? 'Creating your code…' : pretty,
-                style: TextStyle(
-                  fontSize: 28,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 3,
-                  color: context.brandColor,
-                ),
-              ),
-              const SizedBox(height: 10),
-              Row(
+      final tint = Color.alphaBlend(
+        accent.withValues(alpha: duo.dark ? 0.2 : 0.1),
+        duo.card,
+      );
+      final edge = Color.alphaBlend(accent.withValues(alpha: 0.6), duo.card);
+      final empty = code.isEmpty;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _label(context, 'YOUR FRIEND CODE'),
+          DuoSurface(
+            color: tint,
+            borderColor: edge,
+            lipColor: edge,
+            radius: 20,
+            depth: 4,
+            padding: const EdgeInsets.all(18),
+            child: SizedBox(
+              width: double.infinity,
+              child: Column(
                 children: [
-                  OutlinedButton.icon(
-                    onPressed: code.isEmpty
-                        ? null
-                        : () async {
-                            await Clipboard.setData(ClipboardData(text: pretty));
-                            if (context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text('Friend code copied.')),
-                              );
-                            }
-                          },
-                    icon: const Icon(Icons.copy, size: 18),
-                    label: const Text('Copy'),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      empty ? 'Creating your code…' : pretty,
+                      style: duoText(
+                        size: 34,
+                        weight: FontWeight.w900,
+                        color: accent,
+                        letterSpacing: 4,
+                      ),
+                    ),
                   ),
-                  const SizedBox(width: 8),
-                  OutlinedButton.icon(
-                    onPressed: code.isEmpty
-                        ? null
-                        : () => SharePlus.instance.share(
-                            ShareParams(
-                              text:
-                                  'Add me on Outly! Open Outly, go to People, '
-                                  'and send me a friend request with my code: $pretty',
-                            ),
-                          ),
-                    icon: const Icon(Icons.ios_share, size: 18),
-                    label: const Text('Share'),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Friends can add you with this code.',
+                    textAlign: TextAlign.center,
+                    style: duoText(
+                      size: 14,
+                      weight: FontWeight.w700,
+                      color: duo.muted,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: DuoButton(
+                          label: 'Copy',
+                          icon: Icons.copy_rounded,
+                          kind: DuoButtonKind.secondary,
+                          dense: true,
+                          expand: true,
+                          sound: null,
+                          onPressed: empty
+                              ? () {}
+                              : () async {
+                                  await Clipboard.setData(
+                                    ClipboardData(text: pretty),
+                                  );
+                                  Sfx.instance.play(Sound.success);
+                                  if (context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text('Friend code copied.'),
+                                      ),
+                                    );
+                                  }
+                                },
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: DuoButton(
+                          label: 'Share',
+                          icon: Icons.ios_share_rounded,
+                          dense: true,
+                          expand: true,
+                          onPressed: empty
+                              ? () {}
+                              : () => SharePlus.instance.share(
+                                  ShareParams(
+                                    text:
+                                        'Add me on Outly! Open Outly, go to People, '
+                                        'and send me a friend request with my code: $pretty',
+                                  ),
+                                ),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
-            ],
+            ),
           ),
-        ),
+        ],
       );
     },
   );

@@ -5,6 +5,9 @@ import 'package:flutter/material.dart';
 const brand = Color(0xFF2E7D32);
 const brandDark = Color(0xFF1B5E20);
 
+/// Default accent for the app UI (sky blue). The theme sheet can change it.
+const defaultAccent = Color(0xFF1CB0F6);
+
 const _radius = 20.0;
 
 /// The accent colour and its deeper shade, used for gradients that should

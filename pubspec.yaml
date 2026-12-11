@@ -47,6 +47,8 @@ dependencies:
   firebase_auth: ^7.1.0
   cloud_firestore: ^7.2.0
   geolocator: ^14.0.1
+  google_fonts: ^6.2.1
+  audioplayers: ^6.8.1
 
 dev_dependencies:
   flutter_test:
@@ -72,6 +74,7 @@ flutter:
 
   assets:
     - assets/insights.json
+    - assets/sounds/
 
   # To add assets to your application, add an assets section, like this:
   # assets:
