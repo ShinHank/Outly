@@ -7,8 +7,6 @@ import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 import '../widgets/duo.dart';
 
-/// A gala as the calendar sees it. [shared] is set for galas other people
-/// shared with you.
 class CalendarItem {
   const CalendarItem(this.gala, {this.shared});
   final Gala gala;
@@ -32,8 +30,6 @@ const _monthNames = [
 
 const _weekdayInitials = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
-/// Month view of every gala. Days with galas get a dot, days inside a
-/// multi-day outing are tinted, and tapping a day lists what's on.
 class GalaCalendarPage extends StatefulWidget {
   const GalaCalendarPage({super.key, required this.items, required this.onOpen});
   final List<CalendarItem> items;
@@ -154,8 +150,6 @@ class _GalaCalendarPageState extends State<GalaCalendarPage> {
           ),
         ),
         if (!showingToday || !sameDay(selected, today))
-          // Side gaps keep it off the title and arrows; the top gap evens out
-          // the button's lip so it lines up with them.
           Padding(
             padding: const EdgeInsets.fromLTRB(10, 3, 6, 0),
             child: DuoButton(
@@ -181,10 +175,9 @@ class _GalaCalendarPageState extends State<GalaCalendarPage> {
     );
   }
 
-  /// The month as rows of seven days, Sunday first.
   List<Widget> _weeks(DateTime today) {
     final first = DateTime(month.year, month.month);
-    final lead = first.weekday % 7; // Sunday -> 0
+    final lead = first.weekday % 7;
     final daysInMonth = DateTime(month.year, month.month + 1, 0).day;
     final rows = ((lead + daysInMonth) / 7).ceil();
     return [

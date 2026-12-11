@@ -5,9 +5,6 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../theme/app_theme.dart';
 
-/// Playful palette for the "pop" look: flat sticker colours with a dark ink
-/// outline. The brand accent (chosen in the theme sheet) is still used for
-/// the big hero surfaces, these are the supporting colours.
 class PopColors {
   static const ink = Color(0xFF1D1B16);
   static const cream = Color(0xFFFFF6E5);
@@ -17,11 +14,9 @@ class PopColors {
   static const sky = Color(0xFFA9D8FF);
   static const lilac = Color(0xFFD7C4FF);
 
-  /// Colours gala cards cycle through.
   static const cardTones = [mint, sun, blush, sky, lilac];
 }
 
-/// Rounded, chunky display font for headings and numbers.
 TextStyle popDisplay({
   double size = 16,
   Color? color,
@@ -35,7 +30,6 @@ TextStyle popDisplay({
   letterSpacing: letterSpacing,
 );
 
-/// Friendly rounded body font.
 TextStyle popBody({
   double size = 14,
   Color? color,
@@ -55,7 +49,6 @@ Color _darken(Color color, double amount) {
       .toColor();
 }
 
-/// Surface colours that depend on light or dark mode.
 class PopTheme {
   const PopTheme({
     required this.dark,
@@ -65,13 +58,10 @@ class PopTheme {
   });
   final bool dark;
 
-  /// Page background (warm cream in light mode).
   final Color bg;
 
-  /// Neutral card colour.
   final Color surface;
 
-  /// Outline for neutral (uncoloured) surfaces.
   final Color line;
 }
 
@@ -88,9 +78,6 @@ extension PopContext on BuildContext {
   }
 }
 
-/// The building block of the look: a flat colour block with a dark outline
-/// and a hard "lip" underneath. When it has an [onTap] it presses down like a
-/// physical button.
 class PopBox extends StatefulWidget {
   const PopBox({
     super.key,
@@ -106,15 +93,12 @@ class PopBox extends StatefulWidget {
 
   final Widget child;
 
-  /// Fill colour. Defaults to the neutral surface.
   final Color? color;
 
-  /// Text and icon colour. Defaults to ink on coloured fills.
   final Color? foreground;
   final VoidCallback? onTap;
   final double radius;
 
-  /// Height of the lip under the box.
   final double depth;
   final double border;
   final EdgeInsetsGeometry? padding;
@@ -180,7 +164,6 @@ class _PopBoxState extends State<PopBox> {
   }
 }
 
-/// Chunky button. Defaults to sunny yellow with ink text.
 class PopButton extends StatelessWidget {
   const PopButton({
     super.key,
@@ -198,7 +181,6 @@ class PopButton extends StatelessWidget {
   final Color? color;
   final bool dense;
 
-  /// Fill the available width (the label shrinks to fit if it must).
   final bool expand;
 
   @override
@@ -230,7 +212,6 @@ class PopButton extends StatelessWidget {
   }
 }
 
-/// Square icon button for the app bar.
 class PopIconButton extends StatelessWidget {
   const PopIconButton({
     super.key,
@@ -259,13 +240,11 @@ class PopIconButton extends StatelessWidget {
   }
 }
 
-/// Small white label with an outline, readable on any card colour.
 class PopSticker extends StatelessWidget {
   const PopSticker(this.text, {super.key, this.icon, this.dot});
   final String text;
   final IconData? icon;
 
-  /// Optional coloured dot before the text (used for status).
   final Color? dot;
 
   @override
@@ -304,7 +283,6 @@ class PopSticker extends StatelessWidget {
   );
 }
 
-/// Bottom navigation with a chunky highlighted tab.
 class PopNavItem {
   const PopNavItem({
     required this.icon,
@@ -425,7 +403,6 @@ class _NavTab extends StatelessWidget {
   }
 }
 
-/// Outly's little compass buddy. Bobs gently so the screen feels alive.
 class OutyMascot extends StatefulWidget {
   const OutyMascot({super.key, this.size = 96, this.color = PopColors.sun});
   final double size;
@@ -483,13 +460,11 @@ class _MascotPainter extends CustomPainter {
     final center = Offset(w / 2, h * 0.58);
     final r = w * 0.38;
 
-    // Antenna with a red tip (drawn first so it tucks behind the body).
     final tip = Offset(w / 2 + w * 0.05, h * 0.11);
     canvas.drawLine(Offset(w / 2, center.dy - r), tip, stroke);
     canvas.drawCircle(tip, w * 0.06, Paint()..color = const Color(0xFFFF5A5F));
     canvas.drawCircle(tip, w * 0.06, stroke);
 
-    // Body.
     canvas.drawCircle(center, r, Paint()..color = color);
     canvas.drawCircle(center, r, stroke);
     canvas.drawArc(
@@ -504,7 +479,6 @@ class _MascotPainter extends CustomPainter {
         ..strokeCap = StrokeCap.round,
     );
 
-    // Eyes, cheeks.
     for (final side in [-1.0, 1.0]) {
       final eye = Offset(center.dx + side * r * 0.38, center.dy - r * 0.06);
       canvas.drawOval(
@@ -523,7 +497,6 @@ class _MascotPainter extends CustomPainter {
       );
     }
 
-    // Open smile.
     final smile = Path()
       ..moveTo(center.dx - r * 0.24, center.dy + r * 0.2)
       ..quadraticBezierTo(

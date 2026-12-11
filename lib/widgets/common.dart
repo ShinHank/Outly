@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
 
-/// A titled block of content used on the detail and editor pages.
 Widget section(String title, List<Widget> children, {IconData? icon}) =>
     Builder(
       builder: (context) => Padding(
@@ -54,7 +53,6 @@ Widget infoRow(IconData icon, String text) => Builder(
   ),
 );
 
-/// Small coloured pill. Defaults to the brand green.
 Widget pill(
   String text, {
   Color? color,
@@ -90,7 +88,6 @@ Widget pill(
   },
 );
 
-/// Status gets its own colour so it reads at a glance.
 Widget statusPill(String status) => Builder(
   builder: (context) {
     final color = switch (status) {
@@ -102,7 +99,6 @@ Widget statusPill(String status) => Builder(
   },
 );
 
-/// Muted helper text under fields.
 class HintText extends StatelessWidget {
   const HintText(this.text, {super.key});
   final String text;
@@ -113,7 +109,6 @@ class HintText extends StatelessWidget {
   );
 }
 
-/// Padded card with a message, used for empty states.
 class MessageCard extends StatelessWidget {
   const MessageCard(this.text, {super.key});
   final String text;
@@ -126,7 +121,6 @@ class MessageCard extends StatelessWidget {
   );
 }
 
-/// Red strip revealed behind a row while it is swiped away to delete it.
 class SwipeDeleteBackground extends StatelessWidget {
   const SwipeDeleteBackground({super.key});
 

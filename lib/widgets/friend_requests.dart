@@ -7,9 +7,6 @@ import '../services/cloud.dart';
 import '../theme/app_theme.dart';
 import 'auth_form.dart';
 
-/// Friend requests on the People tab: ones people sent you (Accept or
-/// Decline) and ones you sent that are still waiting (Cancel).
-/// Shows nothing when there are none.
 class FriendRequestsSection extends StatelessWidget {
   const FriendRequestsSection({super.key});
 
@@ -162,8 +159,6 @@ class FriendRequestsSection extends StatelessWidget {
   );
 }
 
-/// Puts a count badge on [child] (a tab icon) while friend requests are
-/// waiting for you.
 class FriendRequestBadge extends StatefulWidget {
   const FriendRequestBadge({super.key, required this.child});
   final Widget child;

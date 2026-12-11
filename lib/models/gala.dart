@@ -6,9 +6,6 @@ import '../core/schedule.dart';
 import 'expense.dart';
 import 'location.dart';
 
-/// The status to show for a gala. [saved] is what was chosen when it was
-/// saved ("Planning" for a draft, "Upcoming" for a saved gala). Once the last
-/// day has passed it is always "Done".
 String effectiveStatus(String saved, DateTime lastDay) {
   final now = DateTime.now();
   final today = DateTime(now.year, now.month, now.day);
@@ -42,33 +39,25 @@ class Gala {
   final String name;
   final DateTime date;
 
-  /// Last day of a multi-day outing. Null for a single-day outing.
   final DateTime? endDate;
   final String location;
   final List<GalaLocation> locations;
   final double latitude;
   final double longitude;
 
-  /// What was chosen when saved: "Planning" (draft) or "Upcoming".
   final String savedStatus;
 
-  /// Shown status. Draft, upcoming, or done automatically once the date has
-  /// passed.
   String get status => effectiveStatus(savedStatus, lastDay);
   final String plan;
 
-  /// Type of outing, e.g. Dinner, Beach, Karaoke.
   final List<String> tags;
   final String weather;
   final int weatherCode;
 
-  /// Base64 PNG of the plan image, captured when the gala is saved.
   final String thumbnail;
 
-  /// Background colour of the plan image (ARGB). 0 means the default blue.
   final int planColor;
 
-  /// Design of the plan image: 0 Classic, 1 Duo, 2 Pop, 3 Clean.
   final int planStyle;
   final List<String> participantIds;
 
@@ -100,12 +89,9 @@ class Gala {
 
   bool get isMultiDay => dayCount > 1;
 
-  /// True when the two outings share at least one day.
   bool overlaps(Gala other) =>
       !lastDay.isBefore(other.startDay) && !other.lastDay.isBefore(startDay);
 
-  /// Locations sorted by day and time, including older galas that only
-  /// stored one coordinate.
   List<GalaLocation> get places {
     if (locations.isNotEmpty) return sortStops(locations, date);
     if (latitude != 0 && longitude != 0) {
@@ -120,9 +106,6 @@ class Gala {
     return const [];
   }
 
-  /// Index (in [places]) of the primary location, the one weather and nearby
-  /// spots are based on. It is the stop matching the saved coordinates, or
-  /// the first stop.
   int get primaryIndex {
     final list = places;
     if (latitude != 0 || longitude != 0) {
@@ -136,7 +119,6 @@ class Gala {
     return 0;
   }
 
-  /// Stops that are independent local businesses (SDG 8).
   int get localStops => places.where((place) => place.local).length;
 
   Gala copyWith({
@@ -192,7 +174,6 @@ class Gala {
   };
 
   factory Gala.fromJson(Map<String, dynamic> json) {
-    // Older versions stored outing types as "genres". Fold them into tags.
     final tags = <String>[...((json['tags'] as List?) ?? []).cast<String>()];
     for (final genre in ((json['genres'] as List?) ?? []).cast<String>()) {
       if (!tags.any((tag) => tag.toLowerCase() == genre.toLowerCase())) {

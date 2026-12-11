@@ -14,11 +14,6 @@ import '../widgets/duo_scope.dart';
 import 'group_chat_tab.dart';
 import 'group_map_tab.dart';
 
-/// Group space for one gala: chat, live locations and who has access.
-///
-/// [localGala] is the owner's own copy. It is only needed so the owner can
-/// start the group; everyone else reaches this page from a gala that is
-/// already shared.
 class GroupPage extends StatefulWidget {
   const GroupPage({
     super.key,
@@ -31,7 +26,6 @@ class GroupPage extends StatefulWidget {
   final String title;
   final Gala? localGala;
 
-  /// 0 chat, 1 tracker, 2 people.
   final int initialTab;
   @override
   State<GroupPage> createState() => _GroupPageState();
@@ -236,7 +230,6 @@ class _PeopleTab extends StatelessWidget {
   Future<void> answer(BuildContext context, String rsvp) async {
     try {
       await Cloud.instance.setRsvp(group.id, rsvp);
-      // Someone who passed should not keep showing up on the tracker.
       if (rsvp == 'pass') await LocationSharing.instance.stop(group.id);
     } catch (e) {
       if (context.mounted) say(context, Cloud.friendlyAuthError(e));
@@ -336,7 +329,6 @@ class _PeopleTab extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
       children: [
-        // Your own answer.
         Card(
           child: Padding(
             padding: const EdgeInsets.all(14),
@@ -373,7 +365,6 @@ class _PeopleTab extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 12),
-        // Who is coming.
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4),
           child: Wrap(
@@ -525,7 +516,6 @@ class _PeopleTab extends StatelessWidget {
   }
 }
 
-/// What the owner picked in the invite sheet: a friend, or an email address.
 class _InviteChoice {
   const _InviteChoice.withFriend(this.friend, this.role) : email = '';
   const _InviteChoice.withEmail(this.email, this.role) : friend = null;

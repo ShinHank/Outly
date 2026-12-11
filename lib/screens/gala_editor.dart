@@ -21,6 +21,7 @@ import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 import '../widgets/auth_form.dart';
 import '../widgets/duo.dart';
+import '../widgets/duo_sheet.dart';
 import '../widgets/duo_date_picker.dart';
 import '../widgets/nearby_section.dart';
 import '../services/avatar_directory.dart';
@@ -48,7 +49,6 @@ class _GalaEditorState extends State<GalaEditor> {
   late final TextEditingController name, location, plan, tagInput;
   late DateTime date;
 
-  /// Last day of a multi-day outing, or null for a single day.
   DateTime? endDate;
   double lat = 0, lon = 0;
   List<LocationSuggestion> suggestions = [];
@@ -63,7 +63,6 @@ class _GalaEditorState extends State<GalaEditor> {
   bool busy = false;
   bool saving = false;
 
-  // Weather for the chosen date at the active location.
   WeatherInfo? weather;
   String weatherText = '';
   int weatherCode = -1;
@@ -100,7 +99,6 @@ class _GalaEditorState extends State<GalaEditor> {
       );
     }
     if (locations.isNotEmpty) {
-      // Keep the primary location the gala was saved with.
       final saved = locations.indexWhere(
         (stop) =>
             (stop.latitude - lat).abs() < 0.0001 &&
@@ -126,7 +124,6 @@ class _GalaEditorState extends State<GalaEditor> {
 
   Timer? _previewTimer;
 
-  /// The plan image preview only needs to catch up once typing pauses.
   void refreshPreviewSoon() {
     _previewTimer?.cancel();
     _previewTimer = Timer(const Duration(milliseconds: 300), () {
@@ -146,8 +143,6 @@ class _GalaEditorState extends State<GalaEditor> {
     super.dispose();
   }
 
-  /// Opens the add-people sheet: pick friends who use Outly, or type a name
-  /// for someone who does not have the app.
   Future<void> addParticipantDirectly() async {
     final picked = await showAddPeopleSheet(context, people: peopleList);
     if (picked == null || picked.isEmpty) return;
@@ -165,12 +160,8 @@ class _GalaEditorState extends State<GalaEditor> {
     });
   }
 
-  /// Deletes someone from your people list entirely (every gala on this phone).
-  /// The gala being edited is updated through the ticked list, so the edit
-  /// screen's own copy is cleaned too.
   final deletedPeople = <String>{};
 
-  /// Asks before a swiped-away person is deleted for good.
   Future<bool> confirmDeletePerson(Participant person) async {
     final ok = await showDialog<bool>(
       context: context,
@@ -196,7 +187,6 @@ class _GalaEditorState extends State<GalaEditor> {
   }
 
   Future<void> deletePerson(Participant person) async {
-    // Leave the list first so the swiped row is gone right away.
     setState(() {
       deletedPeople.add(person.id);
       peopleList.removeWhere((p) => p.id == person.id);
@@ -205,7 +195,6 @@ class _GalaEditorState extends State<GalaEditor> {
     await deleteParticipantEverywhere(LocalStore(), person);
   }
 
-  /// Names of the participants ticked in the participant list, for the plan image.
   List<String> get guestNames => [
     myName,
     for (final person in peopleList)
@@ -213,15 +202,12 @@ class _GalaEditorState extends State<GalaEditor> {
         person.name.trim(),
   ];
 
-  /// Profile picture (or colour) of each name in [guestNames], same order.
   List<int?> get guestColors => [
     AvatarDirectory.instance.mine,
     for (final person in peopleList)
       if (selected.contains(person.id) && person.name.trim().isNotEmpty)
         AvatarDirectory.instance.friend(person.uid),
   ];
-
-  // ----- Date / weather -----
 
   int get dayCount {
     final end = endDate;
@@ -249,8 +235,6 @@ class _GalaEditorState extends State<GalaEditor> {
     setState(() {
       date = picked.start;
       endDate = sameDay(picked.start, picked.end) ? null : picked.end;
-      // Keep each stop on the same day number (Day 1, Day 2...) when the
-      // dates move, and pull stops back in if the outing got shorter.
       for (var i = 0; i < locations.length; i++) {
         final day = stopDay(locations[i], oldStart);
         final newDay = day >= dayCount ? dayCount - 1 : day;
@@ -263,7 +247,6 @@ class _GalaEditorState extends State<GalaEditor> {
     loadWeather();
   }
 
-  /// Sorts the stops by day, then time, and keeps [focus] as the selected one.
   void resort(GalaLocation? focus) {
     final sorted = sortStops(locations, date);
     locations
@@ -275,7 +258,6 @@ class _GalaEditorState extends State<GalaEditor> {
     activeLocation = index < 0 ? 0 : index;
   }
 
-  /// Replaces the stop at [index] and re-sorts, keeping the selection.
   void updateStop(int index, GalaLocation updated) {
     setState(() {
       final focus = index == activeLocation
@@ -325,8 +307,6 @@ class _GalaEditorState extends State<GalaEditor> {
     }
   }
 
-  // ----- Locations -----
-
   Future<void> geocode() async {
     final query = location.text.trim();
     if (query.isEmpty) return;
@@ -373,12 +353,9 @@ class _GalaEditorState extends State<GalaEditor> {
     }
     final hadStops = locations.isNotEmpty;
     setState(() {
-      // The first stop added is the primary one. Later stops never take
-      // over; only the user can change it (Make primary).
       final previous = hadStops && activeLocation < locations.length
           ? locations[activeLocation]
           : null;
-      // New stops land on the same day as the primary stop.
       final stop = GalaLocation(
         name: name,
         latitude: latitude,
@@ -424,11 +401,9 @@ class _GalaEditorState extends State<GalaEditor> {
         return;
       }
       if (keep != null) {
-        // Another stop was removed: the primary stays where the user put it.
         activeLocation = locations.indexWhere((stop) => identical(stop, keep));
         if (activeLocation < 0) activeLocation = 0;
       } else {
-        // The primary itself was removed: fall back to the first stop.
         activeLocation = 0;
       }
       final primary = locations[activeLocation];
@@ -439,65 +414,46 @@ class _GalaEditorState extends State<GalaEditor> {
     if (wasPrimary) loadWeather();
   }
 
-  /// Tapping a stop lists what can be done with it, with plain labels.
   Future<void> showStopActions(int index) async {
     final place = locations[index];
     final isPrimary = index == activeLocation;
-    final action = await showModalBottomSheet<String>(
-      context: context,
-      showDragHandle: true,
-      builder: (sheetContext) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  shortName(place.name),
-                  maxLines: 1,
-                  overflow: TextOverflow.fade,
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-            ),
-            if (!isPrimary)
-              ListTile(
-                leading: const Icon(Icons.star_outline_rounded),
-                title: const Text('Make primary'),
-                subtitle: const Text('Weather & nearby'),
-                onTap: () => Navigator.pop(sheetContext, 'primary'),
-              ),
-            ListTile(
-              leading: const Icon(Icons.access_time),
-              title: Text(multiDay ? 'Set time and day' : 'Set time'),
-              onTap: () => Navigator.pop(sheetContext, 'when'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.public_outlined),
-              title: const Text('View on website'),
-              onTap: () => Navigator.pop(sheetContext, 'web'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.edit_outlined),
-              title: const Text('Rename'),
-              onTap: () => Navigator.pop(sheetContext, 'rename'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.delete_outline, color: Color(0xFFE05545)),
-              title: const Text(
-                'Remove',
-                style: TextStyle(color: Color(0xFFE05545)),
-              ),
-              onTap: () => Navigator.pop(sheetContext, 'remove'),
-            ),
-          ],
+    final action = await showDuoActionSheet<String>(
+      context,
+      title: shortName(place.name),
+      actions: [
+        if (!isPrimary)
+          const DuoSheetAction(
+            icon: Icons.star_rounded,
+            label: 'Make primary',
+            subtitle: 'Weather & nearby',
+            value: 'primary',
+            color: Duo.yellow,
+          ),
+        DuoSheetAction(
+          icon: Icons.access_time_rounded,
+          label: multiDay ? 'Set time and day' : 'Set time',
+          value: 'when',
+          color: Duo.orange,
         ),
-      ),
+        const DuoSheetAction(
+          icon: Icons.public_rounded,
+          label: 'View on website',
+          value: 'web',
+          color: Duo.purple,
+        ),
+        const DuoSheetAction(
+          icon: Icons.edit_rounded,
+          label: 'Rename',
+          value: 'rename',
+          color: Duo.blue,
+        ),
+        const DuoSheetAction(
+          icon: Icons.delete_rounded,
+          label: 'Remove',
+          value: 'remove',
+          danger: true,
+        ),
+      ],
     );
     if (!mounted || action == null) return;
     switch (action) {
@@ -554,7 +510,6 @@ class _GalaEditorState extends State<GalaEditor> {
     });
   }
 
-  /// One dialog for a stop's time and day.
   Future<void> editWhen(int index) async {
     final old = locations[index];
     var time = parseTime(old.time);
@@ -655,8 +610,6 @@ class _GalaEditorState extends State<GalaEditor> {
     }
   }
 
-  // ----- Tags -----
-
   bool hasTag(String tag) =>
       tags.any((item) => item.toLowerCase() == tag.toLowerCase());
 
@@ -683,8 +636,6 @@ class _GalaEditorState extends State<GalaEditor> {
       tagInput.clear();
     });
   }
-
-  // ----- Plan image -----
 
   Future<void> exportPlan() async {
     try {
@@ -724,8 +675,6 @@ class _GalaEditorState extends State<GalaEditor> {
     }
   }
 
-  /// Saves the gala. A normal save makes it Upcoming (it becomes Done by
-  /// itself once the date has passed); [draft] keeps it as Planning.
   Future<void> save({bool draft = false}) async {
     if (name.text.trim().isEmpty) {
       message('Give your gala a name first.');
@@ -737,7 +686,6 @@ class _GalaEditorState extends State<GalaEditor> {
       final bytes = await capturePng(planBoundaryKey, width: 320);
       if (bytes != null) thumb = base64Encode(bytes);
     } on Exception {
-      // Keep the previous thumbnail if capturing fails.
     }
     if (!mounted) return;
     var result = Gala(
@@ -758,7 +706,6 @@ class _GalaEditorState extends State<GalaEditor> {
         planColor: planColor,
         planStyle: planStyle,
         participantIds: selected.toList(),
-        // Expenses are carried over, minus anyone deleted in this editor.
         expenses: widget.gala?.expenses ?? const [],
       );
     for (final id in deletedPeople) {
@@ -769,8 +716,6 @@ class _GalaEditorState extends State<GalaEditor> {
 
   void message(String text) =>
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
-
-  // ----- Build -----
 
   @override
   Widget build(BuildContext context) {
@@ -869,8 +814,6 @@ class _GalaEditorState extends State<GalaEditor> {
         ),
       ],
     ),
-    // A plain scroll view (not a lazy ListView) keeps the plan card built
-    // at all times, so it can always be captured for the thumbnail.
     body: SafeArea(
       top: false,
       child: SingleChildScrollView(
@@ -1072,7 +1015,6 @@ class _GalaEditorState extends State<GalaEditor> {
                         ].join(' · '),
                       ),
                       trailing: Icon(Icons.more_horiz, color: context.muted),
-                      // One clear action: tap a stop to choose what to do.
                       onTap: () => showStopActions(index),
                     );
                   }).toList(),
@@ -1095,9 +1037,6 @@ class _GalaEditorState extends State<GalaEditor> {
               places: locations,
               primaryIndex: activeLocation,
               onAdd: (place) {
-                // The new stop adds a row to the Locations list above, which
-                // would push this section down and make the page look like
-                // it jumped up. Scroll by the same amount to stay put.
                 final position = scroll.hasClients ? scroll.position : null;
                 final offset = position?.pixels ?? 0;
                 final extent = position?.maxScrollExtent ?? 0;

@@ -4,7 +4,6 @@ import '../theme/app_theme.dart';
 import '../theme/theme_controller.dart';
 import 'duo.dart';
 
-/// Opens the theme sheet (mode, accent colour, black background).
 Future<void> showThemeSheet(BuildContext context) => showModalBottomSheet<void>(
   context: context,
   showDragHandle: true,
@@ -12,7 +11,6 @@ Future<void> showThemeSheet(BuildContext context) => showModalBottomSheet<void>(
   builder: (_) => const _ThemeSheet(),
 );
 
-/// App bar button that opens the theme sheet.
 class ThemeMenuButton extends StatelessWidget {
   const ThemeMenuButton({super.key});
 
@@ -38,7 +36,6 @@ class _ThemeSheetState extends State<_ThemeSheet> {
     (ThemeMode.dark, 'Dark'),
   ];
 
-  /// True while the custom colour sliders are open.
   late bool editingCustom = themeController.value.isCustomAccent;
 
   TextStyle _label(BuildContext context) => duoText(
@@ -48,7 +45,6 @@ class _ThemeSheetState extends State<_ThemeSheet> {
     letterSpacing: 1.2,
   );
 
-  /// A card row with a title and a switch.
   Widget _toggle(String title, bool value, ValueChanged<bool> onChanged) =>
       DuoCard(
         sound: null,
@@ -184,7 +180,6 @@ class _Swatch extends StatelessWidget {
   });
   final String name;
 
-  /// Null draws the rainbow "custom" swatch.
   final Color? color;
   final bool selected;
   final VoidCallback onTap;
@@ -233,8 +228,6 @@ class _Swatch extends StatelessWidget {
   );
 }
 
-/// Hue, saturation and brightness sliders for a colour of the person's own.
-/// Brightness stays in a range where white text is still readable.
 class _CustomColor extends StatelessWidget {
   const _CustomColor({required this.accent});
   final Color accent;

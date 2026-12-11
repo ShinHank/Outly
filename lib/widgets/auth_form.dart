@@ -9,8 +9,6 @@ import '../services/sfx.dart';
 import 'common.dart';
 import 'duo.dart';
 
-/// Email and password sign-in / sign-up. Used on the Profile tab and inside
-/// the group page when someone is not signed in yet.
 class AuthForm extends StatefulWidget {
   const AuthForm({super.key});
   @override
@@ -247,8 +245,6 @@ class _AuthFormState extends State<AuthForm> {
   }
 }
 
-/// Round avatar: the person's chosen picture, or their initial on their
-/// chosen colour.
 class Avatar extends StatelessWidget {
   const Avatar({
     super.key,
@@ -281,8 +277,6 @@ class Avatar extends StatelessWidget {
   }
 }
 
-/// Your own avatar, kept in step with your profile (picture, colour, name)
-/// wherever you appear in the app. Falls back to your initial when signed out.
 class MeAvatar extends StatelessWidget {
   const MeAvatar({super.key, this.radius = 20});
   final double radius;

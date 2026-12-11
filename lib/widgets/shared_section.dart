@@ -6,9 +6,6 @@ import '../services/cloud.dart';
 import '../services/sfx.dart';
 import 'duo.dart';
 
-/// Pending gala invitations (answer them right here). Galas other people
-/// shared with you are listed in the "Shared with you" tab on the home screen.
-/// Shows nothing when signed out.
 class SharedSection extends StatelessWidget {
   const SharedSection({super.key});
 
@@ -22,8 +19,6 @@ class SharedSection extends StatelessWidget {
       builder: (context, snap) {
         final user = snap.data;
         if (user == null) return const SizedBox.shrink();
-        // Invitations sent to a friend account arrive without email
-        // verification; ones sent by email still need a verified email.
         return _Invitations(key: ValueKey('${user.uid}-${user.emailVerified}'));
       },
     );
@@ -37,10 +32,8 @@ class _Invitations extends StatefulWidget {
 }
 
 class _InvitationsState extends State<_Invitations> {
-  // Created once so rebuilds do not re-subscribe to Firestore.
   late final Stream<List<GroupInvite>> invites = Cloud.instance.myInvites();
 
-  /// [rsvp] is going, deciding or pass.
   Future<void> answer(GroupInvite invite, String rsvp) async {
     final messenger = ScaffoldMessenger.of(context);
     Sfx.instance.play(switch (rsvp) {
@@ -170,7 +163,6 @@ class _InvitationsState extends State<_Invitations> {
                             ],
                           ),
                           const SizedBox(height: 14),
-                          // Two rows so no label has to be squeezed.
                           DuoButton(
                             label: "I'm going",
                             icon: Icons.check_rounded,

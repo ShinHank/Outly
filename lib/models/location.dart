@@ -9,7 +9,6 @@ class LocationSuggestion {
   final double latitude;
   final double longitude;
 
-  /// Website from OpenStreetMap, or empty when unknown.
   final String website;
 }
 
@@ -27,17 +26,12 @@ class GalaLocation {
   final double latitude;
   final double longitude;
 
-  /// 24h "HH:mm", or empty when no time is set.
   final String time;
 
-  /// The day of this stop as "yyyy-MM-dd". Empty means the first day.
   final String date;
 
-  /// Website of the place, or empty when unknown.
   final String website;
 
-  /// True for stops picked from the nearby suggestions that are independent
-  /// local businesses (SDG 8).
   final bool local;
 
   GalaLocation copyWith({String? name, String? time, String? date}) =>

@@ -5,9 +5,6 @@ import 'package:timezone/timezone.dart' as tz;
 import '../core/format.dart';
 import '../models/gala.dart';
 
-/// Local notifications: a nudge the day before (9am) and the morning of (8am).
-/// Written for flutter_local_notifications 19.x. If you're on a different
-/// major version, only init() and schedule() below should need tweaks.
 class Reminders {
   static final _plugin = FlutterLocalNotificationsPlugin();
   static bool _ready = false;
@@ -27,7 +24,7 @@ class Reminders {
           ?.requestNotificationsPermission();
       _ready = true;
     } catch (_) {
-      _ready = false; // Reminders are a bonus; never block the app.
+      _ready = false;
     }
   }
 

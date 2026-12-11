@@ -11,7 +11,6 @@ import '../models/cloud_models.dart';
 import '../models/gala.dart';
 import '../models/participant.dart';
 
-/// A friend-code problem with a message that can be shown to the person.
 class FriendCodeException implements Exception {
   const FriendCodeException(this.message);
   final String message;
@@ -19,11 +18,6 @@ class FriendCodeException implements Exception {
   String toString() => message;
 }
 
-/// All Firebase access lives here: sign-in, profile, galas shared with a
-/// group, invites, chat and live location.
-///
-/// Galas stay in local storage as before. Starting a group copies a gala to
-/// Firestore (`galas/{id}`) and from then on keeps it in sync.
 class Cloud {
   Cloud._();
   static final instance = Cloud._();
@@ -57,8 +51,6 @@ class Cloud {
     }
   }
 
-  // ---------------------------------------------------------------- auth
-
   Future<void> signUp({
     required String name,
     required String email,
@@ -88,9 +80,6 @@ class Cloud {
     }
   }
 
-  /// Signs in (or creates the account) with Google. Firebase runs the Google
-  /// sign-in page itself, so no extra package is needed. Returns false when
-  /// the person closed the Google page without choosing an account.
   Future<bool> signInWithGoogle() async {
     final provider = GoogleAuthProvider()
       ..addScope('email')
@@ -115,7 +104,6 @@ class Cloud {
     final email = (user.email ?? '').trim().toLowerCase();
     var name = (user.displayName ?? '').trim();
     if (name.isEmpty) name = email.split('@').first;
-    // First time here: set up the same profile an email sign-up creates.
     final ref = _db.collection('users').doc(user.uid);
     if (!(await ref.get()).exists) {
       await ref.set({
@@ -143,8 +131,6 @@ class Cloud {
 
   Future<void> resendVerification() async => user?.sendEmailVerification();
 
-  /// Re-reads the account so a freshly verified email is picked up, and
-  /// refreshes the token because security rules check `email_verified`.
   Future<void> refreshUser() async {
     final current = user;
     if (current == null) return;
@@ -178,8 +164,6 @@ class Cloud {
     }
     return 'Something went wrong: $e';
   }
-
-  // ------------------------------------------------------------- profile
 
   Stream<UserProfile?> profileStream() {
     final me = user;
@@ -216,7 +200,6 @@ class Cloud {
       'bio': bio.trim(),
       'color': color,
     }, SetOptions(merge: true));
-    // Keep the name and colour other people see up to date. Best effort.
     await _syncPublicProfile(name.trim(), color);
     try {
       final groups = await _db
@@ -226,7 +209,6 @@ class Cloud {
       for (final group in groups.docs) {
         final role = (group.data()['members']?[me.uid]?['role']) as String?;
         if (role == null) continue;
-        // Field paths so the role and the RSVP are left untouched.
         await group.reference.update({
           'members.${me.uid}.name': name.trim(),
           'members.${me.uid}.color': color,
@@ -237,8 +219,6 @@ class Cloud {
     }
   }
 
-  // ------------------------------------------------------------- friends
-
   String _randomCode() {
     final rng = Random.secure();
     return String.fromCharCodes([
@@ -247,9 +227,6 @@ class Cloud {
     ]);
   }
 
-  /// Gives the signed-in user a friend code if they do not have one yet.
-  /// `friendCodes/{code}` holds only the uid, name and colour, so looking up a
-  /// code never exposes an email address.
   Future<String> ensureFriendCode() async {
     final me = user;
     if (me == null) return '';
@@ -257,7 +234,6 @@ class Cloud {
     final existing = (await userRef.get()).data()?['friendCode'] as String?;
     final who = await _identity();
     if (existing != null && existing.isNotEmpty) {
-      // Repair the public entry if it is missing (older accounts).
       try {
         await _db.collection('friendCodes').doc(existing).set({
           'uid': me.uid,
@@ -334,14 +310,11 @@ class Cloud {
     });
   }
 
-  // ----------------------------------------------------- friend requests
-
   CollectionReference<Map<String, dynamic>> get _requests =>
       _db.collection('friendRequests');
 
   String _requestId(String fromUid, String toUid) => '${fromUid}_$toUid';
 
-  /// Requests other people sent you that you have not answered yet.
   Stream<List<FriendRequest>> incomingFriendRequests() {
     final me = uid;
     if (me == null) return Stream.value(const []);
@@ -353,8 +326,6 @@ class Cloud {
     );
   }
 
-  /// Requests you sent. A declined one still shows as waiting, so nobody is
-  /// told that someone turned them down.
   Stream<List<FriendRequest>> outgoingFriendRequests() {
     final me = uid;
     if (me == null) return Stream.value(const []);
@@ -364,11 +335,6 @@ class Cloud {
         .map((snap) => snap.docs.map(FriendRequest.fromDoc).toList());
   }
 
-  /// Sends a friend request to the person who owns [rawCode]. Nothing is
-  /// added to either friends list until they accept.
-  ///
-  /// If they already sent you a request, that one is accepted instead.
-  /// Throws a [FriendCodeException] with a message that is safe to show.
   Future<FriendRequestOutcome> sendFriendRequest(String rawCode) async {
     final me = user;
     if (me == null) throw const FriendCodeException('Sign in first.');
@@ -398,7 +364,6 @@ class Cloud {
       throw FriendCodeException('You are already friends with $friendName.');
     }
 
-    // They already asked you: say yes instead of sending a second request.
     final theirs = await _requests.doc(_requestId(friendUid, me.uid)).get();
     if (theirs.exists && !FriendRequest.fromDoc(theirs).declined) {
       await acceptFriendRequest(FriendRequest.fromDoc(theirs));
@@ -427,7 +392,6 @@ class Cloud {
     return FriendRequestOutcome(person: person, nowFriends: false);
   }
 
-  /// Accepts a request sent to you: both of you become friends.
   Future<void> acceptFriendRequest(FriendRequest request) async {
     final me = user;
     if (me == null) throw const FriendCodeException('Sign in first.');
@@ -450,18 +414,14 @@ class Cloud {
       'addedAtMs': now,
     });
     batch.delete(_requests.doc(request.id));
-    // If you had also asked them at the same moment, clear that one too.
     final crossed = _requests.doc(_requestId(me.uid, request.fromUid));
     if ((await crossed.get()).exists) batch.delete(crossed);
     await batch.commit();
   }
 
-  /// Says no. The request is kept (hidden from you) so the sender cannot
-  /// keep sending it, and the sender is not told.
   Future<void> declineFriendRequest(FriendRequest request) =>
       _requests.doc(request.id).update({'status': 'declined'});
 
-  /// Takes back a request you sent.
   Future<void> cancelFriendRequest(FriendRequest request) =>
       _requests.doc(request.id).delete();
 
@@ -476,17 +436,12 @@ class Cloud {
     }
   }
 
-  // -------------------------------------------------------------- groups
-
   DocumentReference<Map<String, dynamic>> _gala(String id) =>
       _db.collection('galas').doc(id);
 
-  /// What gets stored in Firestore. The plan image is left out: it is large
-  /// and each device can draw its own.
   Map<String, dynamic> _galaData(Gala gala) =>
       {...gala.toJson(), 'thumbnail': ''};
 
-  /// Every gala the signed-in user belongs to (owned or shared with them).
   Stream<List<SharedGala>> myGroups() {
     final me = uid;
     if (me == null) return Stream.value(const []);
@@ -497,7 +452,6 @@ class Cloud {
         .map((snap) => snap.docs.map(SharedGala.fromDoc).toList());
   }
 
-  /// Emits null when the gala has no group yet.
   Stream<SharedGala?> group(String galaId) => _gala(
     galaId,
   ).snapshots().map((doc) => doc.exists ? SharedGala.fromDoc(doc) : null);
@@ -523,8 +477,6 @@ class Cloud {
     });
   }
 
-  /// Pushes a local edit to the group. Does nothing when the gala has no
-  /// group. Never throws, so it is safe to call after every save.
   Future<void> syncGala(Gala gala) async {
     final me = uid;
     if (me == null) return;
@@ -536,7 +488,6 @@ class Cloud {
         'updatedAtMs': DateTime.now().millisecondsSinceEpoch,
       });
     } on FirebaseException catch (e) {
-      // not-found / permission-denied just mean "not a shared gala".
       if (e.code != 'not-found' && e.code != 'permission-denied') {
         debugPrint('[Outly Cloud] sync failed: ${e.code}');
       }
@@ -545,8 +496,6 @@ class Cloud {
     }
   }
 
-  /// Deletes the group, its chat, locations and pending invites. Only the
-  /// owner is allowed to.
   Future<void> stopGroup(String galaId) async {
     final ref = _gala(galaId);
     for (final name in const ['messages', 'locations']) {
@@ -571,7 +520,6 @@ class Cloud {
     await ref.delete();
   }
 
-  /// Same as [stopGroup] but never throws. Used when a local gala is deleted.
   Future<void> stopGroupQuietly(String galaId) async {
     if (uid == null) return;
     try {
@@ -582,27 +530,21 @@ class Cloud {
     }
   }
 
-  // ------------------------------------------------------------ members
-
   Future<void> setRole(String galaId, GroupMember member, String role) =>
       _gala(galaId).update({'members.${member.uid}.role': role});
 
-  /// Your own answer: going, deciding or pass.
   Future<void> setRsvp(String galaId, String rsvp) async {
     final me = uid;
     if (me == null) return;
     await _gala(galaId).update({'members.$me.rsvp': rsvp});
   }
 
-  /// Removes someone, or lets a member leave when [memberUid] is their own.
   Future<void> removeMember(String galaId, String memberUid) async {
     await _gala(galaId).update({
       'memberIds': FieldValue.arrayRemove([memberUid]),
       'members.$memberUid': FieldValue.delete(),
     });
   }
-
-  // ------------------------------------------------------------ invites
 
   String _inviteId(String galaId, String email) =>
       '${galaId}_${email.trim().toLowerCase()}';
@@ -631,8 +573,6 @@ class Cloud {
     });
   }
 
-  /// Invites a friend straight to the gala. No email address is needed and
-  /// the friend sees it in their invitations right away.
   Future<void> inviteFriend({
     required SharedGala gala,
     required Friend friend,
@@ -668,16 +608,6 @@ class Cloud {
     });
   }
 
-  /// Keeps the group chat in step with the gala's guest list, so nobody has
-  /// to be added twice. Friends with the app who are on the guest list are
-  /// invited to the group (the group is started first if needed) and get the
-  /// invitation on their Galas tab. A friend taken off the guest list has
-  /// their pending invitation cancelled, or is removed from the group.
-  ///
-  /// People typed in with an email address are invited by that address.
-  /// Anyone not on this phone's people list is never touched. Returns how
-  /// many new invitations went out. Never throws, so it is safe to call
-  /// after every save.
   Future<int> syncGroupPeople(Gala gala, List<Participant> people) async {
     final me = uid;
     if (me == null || !ready) return 0;
@@ -687,8 +617,6 @@ class Cloud {
       final onList = <String>{};
       final offList = <String>{};
       final names = <String, String>{};
-      // People typed in with an email address are invited by email, so they
-      // see the invitation as soon as they sign in with that address.
       final emailOn = <String, String>{};
       final emailOff = <String>{};
       for (final p in people) {
@@ -709,9 +637,9 @@ class Cloud {
       }
 
       var snap = await _gala(gala.id).get();
-      if (snap.exists && snap.data()?['ownerId'] != me) return 0; // not mine
+      if (snap.exists && snap.data()?['ownerId'] != me) return 0;
       if (!snap.exists) {
-        if (onList.isEmpty && emailOn.isEmpty) return 0; // nobody to invite yet
+        if (onList.isEmpty && emailOn.isEmpty) return 0;
         await startGroup(gala);
         snap = await _gala(gala.id).get();
       }
@@ -725,7 +653,6 @@ class Cloud {
       };
 
       for (final friendUid in onList) {
-        // Anyone already in, already invited, or who passed is left alone.
         if (members.contains(friendUid) || invitedUids.contains(friendUid)) {
           continue;
         }
@@ -776,7 +703,6 @@ class Cloud {
     return sent;
   }
 
-  /// Invites the owner sent for this gala, including ones that were passed.
   Stream<List<GroupInvite>> invitesForGala(String galaId) => _db
       .collection('invites')
       .where('galaId', isEqualTo: galaId)
@@ -784,8 +710,6 @@ class Cloud {
       .snapshots()
       .map((snap) => snap.docs.map(GroupInvite.fromDoc).toList());
 
-  /// Invitations for the signed-in user: sent to their friend account, or to
-  /// their verified email. Ones they already passed on are hidden.
   Stream<List<GroupInvite>> myInvites() {
     final me = uid;
     if (user == null || me == null) return Stream.value(const []);
@@ -828,15 +752,12 @@ class Cloud {
     return controller.stream;
   }
 
-  /// Owner cancels an invite, or clears one that was passed.
   Future<void> cancelInvite(GroupInvite invite) =>
       _db.collection('invites').doc(invite.id).delete();
 
-  /// The invited person says "Pass". The owner still sees that they passed.
   Future<void> declineInvite(GroupInvite invite) =>
       _db.collection('invites').doc(invite.id).update({'status': 'declined'});
 
-  /// Joins the gala as "going" or "deciding".
   Future<void> acceptInvite(GroupInvite invite, {String rsvp = 'going'}) async {
     final me = user!;
     final who = await _identity();
@@ -853,8 +774,6 @@ class Cloud {
     batch.delete(_db.collection('invites').doc(invite.id));
     await batch.commit();
   }
-
-  // --------------------------------------------------------------- chat
 
   CollectionReference<Map<String, dynamic>> _messages(String galaId) =>
       _gala(galaId).collection('messages');
@@ -878,8 +797,6 @@ class Cloud {
 
   Future<void> deleteMessage(String galaId, ChatMessage message) =>
       _messages(galaId).doc(message.id).delete();
-
-  // ----------------------------------------------------------- location
 
   CollectionReference<Map<String, dynamic>> _locations(String galaId) =>
       _gala(galaId).collection('locations');

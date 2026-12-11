@@ -3,8 +3,6 @@ import 'package:flutter/material.dart';
 import '../services/avatar_directory.dart';
 import 'auth_form.dart';
 
-/// A person's round avatar: their profile picture or colour when it is known
-/// (you, or a friend on Outly), otherwise their initial on [tone].
 class PersonAvatar extends StatelessWidget {
   const PersonAvatar({
     super.key,
@@ -19,7 +17,6 @@ class PersonAvatar extends StatelessWidget {
   final bool me;
   final double radius;
 
-  /// Colour used for the initial when no picture or colour is known.
   final Color tone;
 
   @override

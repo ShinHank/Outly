@@ -9,9 +9,6 @@ import '../services/api_service.dart';
 import '../theme/app_theme.dart';
 import 'duo.dart';
 
-/// SDG 8 (Decent work and economic growth): suggests pasalubong shops,
-/// restaurants, cafes and more around the first stop, and by default hides
-/// chains so spending goes to independent local businesses.
 class NearbySection extends StatefulWidget {
   const NearbySection({
     super.key,
@@ -24,10 +21,8 @@ class NearbySection extends StatefulWidget {
 
   final ApiService api;
 
-  /// The gala's stops. Nearby spots are searched around one of them.
   final List<GalaLocation> places;
 
-  /// Which stop is the primary one; it is searched first.
   final int primaryIndex;
   final ValueChanged<NearbyPlace> onAdd;
   final bool Function(NearbyPlace) isAdded;
@@ -37,7 +32,6 @@ class NearbySection extends StatefulWidget {
 }
 
 class _NearbySectionState extends State<NearbySection> {
-  /// Height of the results window; the list scrolls inside it.
   static const _windowHeight = 340.0;
 
   PlaceCategory category = PlaceCategory.pasalubong;
@@ -47,8 +41,6 @@ class _NearbySectionState extends State<NearbySection> {
   final cache = <PlaceCategory, List<NearbyPlace>>{};
   int request = 0;
 
-  // A stop picked here instead of the primary one (matched by coordinates,
-  // because stops get re-sorted).
   double? chosenLat;
   double? chosenLon;
   double fetchedLat = 0;
@@ -85,7 +77,6 @@ class _NearbySectionState extends State<NearbySection> {
   @override
   void didUpdateWidget(NearbySection old) {
     super.didUpdateWidget(old);
-    // A new primary stop takes over from any stop picked here.
     if (old.places.isNotEmpty) {
       final oldPrimary =
           old.places[old.primaryIndex.clamp(0, old.places.length - 1).toInt()];
@@ -119,7 +110,6 @@ class _NearbySectionState extends State<NearbySection> {
     }
   }
 
-  /// Searches around another stop.
   void chooseOrigin(GalaLocation place) {
     if (place.latitude == latitude && place.longitude == longitude) return;
     setState(() {
@@ -336,8 +326,6 @@ class _NearbySectionState extends State<NearbySection> {
         icon: Icons.search_off_rounded,
       );
     }
-    // A fixed-height window that scrolls on its own, so a long list never
-    // pushes the rest of the page away.
     return DuoCard(
       padding: EdgeInsets.zero,
       child: ConstrainedBox(
@@ -363,7 +351,6 @@ class _NearbySectionState extends State<NearbySection> {
       if (place.detail.isNotEmpty) place.detail,
     ].join(' · ');
     return InkWell(
-      // Tap a place to read about it before deciding to add it.
       onTap: () => openPlacePage(
         context,
         api: widget.api,
@@ -409,8 +396,6 @@ class _NearbySectionState extends State<NearbySection> {
               ),
             ),
             const SizedBox(width: 8),
-            // Same size, circle and icon in both states so the check sits
-            // exactly where the plus was.
             GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: added ? null : () => widget.onAdd(place),

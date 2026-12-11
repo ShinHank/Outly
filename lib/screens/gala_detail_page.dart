@@ -26,6 +26,7 @@ import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 import '../widgets/auth_form.dart';
 import '../widgets/duo.dart';
+import '../widgets/duo_sheet.dart';
 import '../services/avatar_directory.dart';
 import '../services/people.dart';
 import '../widgets/person_avatar.dart';
@@ -51,10 +52,8 @@ class GalaDetailPage extends StatefulWidget {
   final ApiService api;
   final Future<bool> Function(Gala) onSave;
 
-  /// True for galas shared with you where you may not change the plan.
   final bool readOnly;
 
-  /// True for a gala someone else hosts, so you are not its host.
   final bool shared;
   @override
   State<GalaDetailPage> createState() => _GalaDetailPageState();
@@ -80,7 +79,6 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
   void message(String text) =>
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
 
-  /// Re-checks the forecast so the page never shows stale weather.
   Future<void> refreshWeather() async {
     final places = gala.places;
     if (places.isEmpty) return;
@@ -102,7 +100,6 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
         await widget.onSave(updated);
       }
     } catch (_) {
-      // Keep showing the saved weather if the lookup fails.
     }
   }
 
@@ -127,7 +124,6 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
     }
   }
 
-  /// [tab] 0 opens the group chat, 1 the live tracker, 2 the people list.
   void openGroup([int tab = 0]) => Navigator.push<void>(
     context,
     MaterialPageRoute(
@@ -145,8 +141,6 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
       if (gala.participantIds.contains(person.id)) person.name,
   ];
 
-  /// Opens the phone's own "new event" screen, pre-filled, so the person only
-  /// taps Save. Nothing is written to a file or shared.
   Future<void> addToCalendar() async {
     try {
       final entry = galaToCalendarEntry(gala, guests: guestNames());
@@ -156,7 +150,6 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
           description: entry.description,
           location: entry.location,
           startDate: entry.start,
-          // The plugin treats an all-day end as the last day shown.
           endDate: entry.end,
           allDay: entry.allDay,
           iosParams: const IOSParams(reminder: Duration(days: 1)),
@@ -207,7 +200,6 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
     }
   }
 
-  /// A titled block with a coloured icon badge, used for every section.
   Widget block(
     String title,
     List<Widget> children, {
@@ -245,8 +237,6 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
   @override
   Widget build(BuildContext context) {
     final invited = [
-      // Shared galas only list their own members, so you are added on your
-      // own galas.
       if (!widget.shared) selfParticipant(),
       ...widget.people.where((person) => gala.participantIds.contains(person.id)),
     ];
@@ -268,7 +258,6 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
             ),
         ],
       ),
-      // A plain scroll view keeps the plan image built so it can be shared.
       body: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 48),
         child: Column(
@@ -304,9 +293,6 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
             block(
               'Plan image',
               [
-                // The mascot peeks over the card's edge. He is outside the
-                // RepaintBoundary below, so he is never part of the shared or
-                // saved plan image.
                 MascotPeek(
                   tip: galaTip(
                     start: gala.startDay,
@@ -318,8 +304,6 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
                     depth: 4,
                     child: RepaintBoundary(
                       key: planKey,
-                      // Rebuilds when friends' pictures arrive, so they show
-                      // up in the shared image too.
                       child: ListenableBuilder(
                         listenable: AvatarDirectory.instance,
                         builder: (context, _) => PlanCard(
@@ -397,7 +381,6 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
     );
   }
 
-  /// The plan text, set in a note card with a coloured edge.
   Widget planNote() => DuoCard(
     padding: const EdgeInsets.all(18),
     child: Text(
@@ -411,14 +394,11 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
     ),
   );
 
-  /// Changes the plan image background and refreshes the saved thumbnail so
-  /// the card on the home screen matches.
   Future<void> changePlanColor(int value) async {
     if (value == gala.planColor) return;
     await changeLook(gala.copyWith(planColor: value));
   }
 
-  /// Changes the plan image design and refreshes the saved thumbnail.
   Future<void> changePlanStyle(int value) async {
     if (value == gala.planStyle) return;
     await changeLook(gala.copyWith(planStyle: value));
@@ -428,14 +408,12 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
     setState(() => gala = next);
     var updated = next;
     try {
-      // Wait a frame so the card is redrawn in the new design first.
       await WidgetsBinding.instance.endOfFrame;
       final bytes = await capturePng(planKey, width: 320);
       if (bytes != null) {
         updated = next.copyWith(thumbnail: base64Encode(bytes));
       }
     } on Exception {
-      // Keep the old thumbnail if capturing fails.
     }
     if (!mounted) return;
     setState(() => gala = updated);
@@ -447,7 +425,6 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
     await widget.onSave(updated);
   }
 
-  /// Reorders the untimed stops with A* so the trip covers the least distance.
   Future<void> optimizeRoute() async {
     final plan = optimizeStops(gala.places, gala.date);
     if (!plan.improved) {
@@ -460,15 +437,12 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
   }
 
   String nameOf(String id) {
-    // Older galas may still reference the host.
     if (id == hostId) return myName;
     for (final person in widget.people) {
       if (person.id == id) return person.name.isEmpty ? 'Unnamed' : person.name;
     }
     return 'Someone';
   }
-
-  // ----- Expenses -----
 
   Future<void> editExpense(
     List<Participant> invited, [
@@ -873,8 +847,6 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
     ),
   );
 
-  /// The hero's locations: a few numbered stops, then a "+N more" count, so a
-  /// long trip stays tidy instead of one run-on line.
   Widget heroStops(List<GalaLocation> places) {
     const shown = 3;
     final visible = places.take(shown).toList();
@@ -1120,44 +1092,25 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
     );
   }
 
-  /// Tapping a stop lists what can be done with it, with plain labels.
   Future<void> showStopActions(int i, List<LatLng> points) async {
     final place = gala.places[i];
-    final action = await showModalBottomSheet<String>(
-      context: context,
-      showDragHandle: true,
-      builder: (sheetContext) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  shortName(place.name),
-                  maxLines: 1,
-                  overflow: TextOverflow.fade,
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-            ),
-            ListTile(
-              leading: const Icon(Icons.map_outlined),
-              title: const Text('Show on map'),
-              onTap: () => Navigator.pop(sheetContext, 'map'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.public_outlined),
-              title: const Text('View on website'),
-              onTap: () => Navigator.pop(sheetContext, 'web'),
-            ),
-          ],
+    final action = await showDuoActionSheet<String>(
+      context,
+      title: shortName(place.name),
+      actions: const [
+        DuoSheetAction(
+          icon: Icons.map_rounded,
+          label: 'Show on map',
+          value: 'map',
+          color: Duo.blue,
         ),
-      ),
+        DuoSheetAction(
+          icon: Icons.public_rounded,
+          label: 'View on website',
+          value: 'web',
+          color: Duo.purple,
+        ),
+      ],
     );
     if (!mounted || action == null) return;
     if (action == 'map') {
@@ -1300,7 +1253,6 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
     ];
   }
 
-  /// The stops as a timeline: numbered badges on a rail, time above the name.
   Widget stopTimeline(List<GalaLocation> places, List<LatLng> points) {
     final rows = <Widget>[];
     for (var i = 0; i < places.length; i++) {
@@ -1340,7 +1292,6 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
     final short = shortName(place.name);
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      // One clear action: tap a stop to choose what to do with it.
       onTap: () => showStopActions(i, points),
       child: IntrinsicHeight(
         child: Row(
@@ -1447,7 +1398,6 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
     );
   }
 
-  /// Takes someone off this gala's guest list. They stay in "Your people".
   Future<void> removeParticipant(Participant person) async {
     final paid = expensesPaidBy([gala], person.id);
     final ok = await showDialog<bool>(

@@ -19,7 +19,6 @@ String _ago(DateTime t) {
   return '${d.inDays} d ago';
 }
 
-/// Live map of everyone who is sharing, plus the gala's planned stops.
 class GroupMapTab extends StatefulWidget {
   const GroupMapTab({super.key, required this.group});
   final SharedGala group;
@@ -61,8 +60,6 @@ class _GroupMapTabState extends State<GroupMapTab> {
     return StreamBuilder<List<SharedLocation>>(
       stream: locationStream,
       builder: (context, snap) {
-        // Ignore positions older than 3 hours; they are no longer useful.
-        // Only current members, and nothing older than 3 hours.
         final people = [
           for (final l in snap.data ?? const <SharedLocation>[])
             if (DateTime.now().difference(l.updatedAt).inHours < 3 &&
@@ -297,7 +294,6 @@ class _GroupMapTabState extends State<GroupMapTab> {
     final parts = <String>[];
     final meet = widget.group.toGala().places;
     if (meet.isNotEmpty) {
-      // Distance to the first stop, so everyone can see who is close.
       final stop = meet.first;
       final km = distanceKm(l.latitude, l.longitude, stop.latitude, stop.longitude);
       final name = stop.name.isEmpty ? 'the meet-up' : stop.name.split(',').first.trim();

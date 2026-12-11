@@ -22,7 +22,6 @@ IconData weatherIconFor(int code) => switch (code) {
   _ => Icons.cloud_outlined,
 };
 
-/// Daily forecast for one date, from Open-Meteo (no API key needed).
 class WeatherInfo {
   const WeatherInfo({
     required this.code,

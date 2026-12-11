@@ -3,7 +3,6 @@ import 'package:google_fonts/google_fonts.dart';
 
 import 'duo.dart';
 
-/// Gives plain Material widgets inside [child] the Duo look.
 class DuoScope extends StatelessWidget {
   const DuoScope({super.key, required this.child});
   final Widget child;

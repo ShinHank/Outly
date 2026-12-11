@@ -51,7 +51,6 @@ class _HomeScreenState extends State<HomeScreen> {
   _Filter filter = _Filter.all;
   _Section section = _Section.mine;
 
-  // Galas this user belongs to in the cloud (owned or shared with them).
   List<SharedGala> groups = [];
   StreamSubscription<User?>? authSub;
   StreamSubscription<List<SharedGala>>? groupsSub;
@@ -69,7 +68,6 @@ class _HomeScreenState extends State<HomeScreen> {
         if (mounted) setState(() => groups = []);
         return;
       }
-      // Make sure this account has a friend code (older accounts do not).
       unawaited(
         Cloud.instance.ensureFriendCode().catchError((Object e) {
           debugPrint('[Outly] friend code: $e');
@@ -98,8 +96,6 @@ class _HomeScreenState extends State<HomeScreen> {
     applyRemoteEdits();
   }
 
-  /// When an editor changes a gala you own, copy their changes into your
-  /// local copy. Your own plan image and guest list are kept.
   Future<void> applyRemoteEdits() async {
     final me = Cloud.instance.uid;
     if (loading || me == null) {
@@ -149,8 +145,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  /// Pushes the plan to its group, then makes sure the friends on the guest
-  /// list are in the group chat too.
   Future<void> syncToCloud(Gala gala) async {
     await Cloud.instance.syncGala(gala);
     final sent = await Cloud.instance.syncGroupPeople(
@@ -166,7 +160,6 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  /// Returns false if the gala couldn't be saved (e.g. date clash).
   Future<bool> saveGala(Gala gala) async {
     if (galas.any((item) => item.id != gala.id && item.overlaps(gala))) {
       message(
@@ -199,8 +192,6 @@ class _HomeScreenState extends State<HomeScreen> {
       final saved = await saveGala(result);
       if (saved && mounted) {
         if (gala == null) {
-          // A brand new gala: celebrate. With the mascot on, he hops above a
-          // "Gala saved!" card and the confetti lands on top of it.
           Sfx.instance.play(Sound.success);
           if (themeController.value.showMascot) {
             unawaited(
@@ -237,7 +228,6 @@ class _HomeScreenState extends State<HomeScreen> {
     if (mounted) setState(() {});
   }
 
-  /// Jumps straight to a gala's group chat (0) or live tracker (1).
   Future<void> openGroup(Gala gala, int tab) => Navigator.push<void>(
     context,
     MaterialPageRoute(
@@ -417,7 +407,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 selectedIcon: Icons.account_circle_rounded,
                 label: 'Profile',
                 color: Duo.purple,
-                // Your own picture instead of a generic icon.
                 customIcon: (selected) => Container(
                   padding: const EdgeInsets.all(2),
                   decoration: BoxDecoration(
@@ -437,8 +426,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  /// Every gala the calendar should show: your own plus the ones other people
-  /// shared with you.
   List<CalendarItem> calendarItems() {
     final me = Cloud.instance.uid;
     return [
@@ -472,10 +459,6 @@ class _HomeScreenState extends State<HomeScreen> {
       for (final g in sharedGroups)
         if (matches(g.toGala())) g,
     ];
-    final totalGuests = galas.fold<int>(
-      0,
-      (total, gala) => total + gala.participantIds.length + 1,
-    );
     return RefreshIndicator(
       onRefresh: () {
         Sfx.instance.play(Sound.pop);
@@ -490,7 +473,7 @@ class _HomeScreenState extends State<HomeScreen> {
           const SizedBox(height: 18),
           DuoEntrance(
             delay: const Duration(milliseconds: 90),
-            child: statsCard(totalGuests),
+            child: statsCard(upcoming.isEmpty ? null : upcoming.first),
           ),
           const SharedSection(),
           const SizedBox(height: 22),
@@ -521,29 +504,78 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // ---------------------------------------------------------------- stats
-
-  Widget statsCard(int totalGuests) {
+  Widget statsCard(Gala? next) {
     final duo = context.duo;
+    if (next == null) {
+      return DuoCard(
+        onTap: () => edit(),
+        child: Row(
+          children: [
+            DuoIconBadge(
+              icon: Icons.add_rounded,
+              color: context.accent,
+              size: 44,
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Nothing planned yet',
+                    style: duoText(
+                      size: 17,
+                      weight: FontWeight.w900,
+                      color: duo.text,
+                    ),
+                  ),
+                  Text(
+                    'Tap to plan your next gala',
+                    style: duoText(
+                      size: 13.5,
+                      weight: FontWeight.w600,
+                      color: duo.muted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Icon(Icons.chevron_right_rounded, color: duo.muted),
+          ],
+        ),
+      );
+    }
+    final parts = next.weather
+        .split('·')
+        .map((part) => part.trim())
+        .where((part) => part.isNotEmpty)
+        .toList();
+    final hasWeather = parts.isNotEmpty;
+    final temperature = parts.length > 1 ? parts[1] : parts.firstOrNull ?? '';
+    final condition = parts.length > 2
+        ? '${parts.first} · ${parts[2]}'
+        : (parts.isNotEmpty ? parts.first : '');
+    final spent = next.expenses.fold<double>(0, (sum, e) => sum + e.amount);
     return DuoCard(
       padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
+      onTap: () => openDetail(next),
       child: Row(
         children: [
           Expanded(
-            child: statCell(
-              Icons.event_available_rounded,
-              galas.length,
-              'Galas',
-              Duo.orange,
+            child: quickCell(
+              hasWeather ? weatherIconFor(next.weatherCode) : Icons.wb_sunny_rounded,
+              hasWeather ? temperature : 'No forecast',
+              hasWeather ? condition : 'Weather',
+              Duo.blue,
             ),
           ),
           Container(width: 2, height: 44, color: duo.border),
           Expanded(
-            child: statCell(
-              Icons.people_alt_rounded,
-              totalGuests,
-              'Participants',
-              Duo.blue,
+            child: quickCell(
+              Icons.payments_rounded,
+              spent > 0 ? money(spent) : 'No expenses',
+              spent > 0 ? 'Spent so far' : 'Expenses',
+              Duo.green,
             ),
           ),
         ],
@@ -551,54 +583,52 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget statCell(IconData icon, int value, String label, Color color) {
+  Widget quickCell(IconData icon, String value, String label, Color color) {
     final duo = context.duo;
-    // Padding keeps the content off the divider and the card edge; the
-    // FittedBox shrinks it a little instead of letting it run into them.
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14),
-      child: Center(
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            DuoIconBadge(icon: icon, color: color, size: 42),
-            const SizedBox(width: 10),
-            Column(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: Row(
+        children: [
+          DuoIconBadge(icon: icon, color: color, size: 42),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                DuoCountUp(
-                  value: value,
-                  style: duoText(
-                    size: 26,
-                    weight: FontWeight.w900,
-                    color: duo.text,
-                    height: 1.05,
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    value,
+                    maxLines: 1,
+                    style: duoText(
+                      size: 20,
+                      weight: FontWeight.w900,
+                      color: duo.text,
+                      height: 1.1,
+                    ),
                   ),
                 ),
                 Text(
                   label.toUpperCase(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: duoText(
-                    size: 11,
+                    size: 10.5,
                     weight: FontWeight.w900,
                     color: duo.muted,
-                    letterSpacing: 0.9,
+                    letterSpacing: 0.8,
                   ),
                 ),
               ],
             ),
-          ],
-        ),
-      ),
+          ),
+        ],
       ),
     );
   }
 
-  // ------------------------------------------------------ tabs and filters
-
-  /// "Your galas" / "Shared with you" switcher.
   Widget sectionTabs(int sharedCount) => Row(
     children: [
       Expanded(
@@ -620,7 +650,6 @@ class _HomeScreenState extends State<HomeScreen> {
     ],
   );
 
-  /// All / Upcoming / Past. Scrolls sideways if the screen is narrow.
   Widget filterChips() {
     const labels = {
       _Filter.all: 'All',
@@ -644,8 +673,6 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
   }
-
-  // ---------------------------------------------------------- empty states
 
   Widget emptyCard({
     required IconData icon,
@@ -717,8 +744,6 @@ class _HomeScreenState extends State<HomeScreen> {
         : 'Try another filter.',
     mascotSays: noGalasAtAll ? 'Where to?' : null,
   );
-
-  // ------------------------------------------------------------------ hero
 
   Widget hero(Gala? next) {
     final accent = context.accent;
@@ -832,7 +857,6 @@ class _HomeScreenState extends State<HomeScreen> {
     ],
   );
 
-  /// Big "14 days to go" tile on the up-next card.
   Widget heroCountdown(Gala next) {
     final until = daysUntil(next.date);
     final accent = context.accent;
@@ -968,8 +992,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // ----------------------------------------------------------- gala cards
-
   Widget thumbnail(Gala gala) {
     final bytes = gala.thumbnailBytes;
     return Container(
@@ -999,7 +1021,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  /// Same colour for the same gala every time it is drawn.
   Color toneFor(String id) {
     var sum = 0;
     for (final unit in id.codeUnits) {
@@ -1044,8 +1065,6 @@ class _HomeScreenState extends State<HomeScreen> {
     },
   );
 
-  /// One gala card. Pass [shared] for a gala someone else shared with you: it
-  /// looks the same, opens the shared view and has no edit/delete menu.
   Widget galaCard(Gala gala, int index, {SharedGala? shared}) {
     final duo = context.duo;
     final places = gala.places;

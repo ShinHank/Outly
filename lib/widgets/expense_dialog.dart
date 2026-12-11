@@ -7,11 +7,6 @@ import '../theme/app_theme.dart';
 import 'duo.dart';
 import 'duo_scope.dart';
 
-/// Add or edit one expense: what for, how much, who paid, and who shares it.
-/// Only guests of the gala can pay or share.
-///
-/// Controllers live in this State so they are disposed after the dialog has
-/// fully closed.
 class ExpenseDialog extends StatefulWidget {
   const ExpenseDialog({super.key, required this.people, this.existing});
   final List<Participant> people;

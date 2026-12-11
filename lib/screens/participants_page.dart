@@ -46,8 +46,6 @@ class _ParticipantsPageState extends State<ParticipantsPage> {
     super.dispose();
   }
 
-  /// Keeps "Your people" in step with your friends: everyone you add (or who
-  /// adds you) with a friend code shows up here, with their latest name.
   void watchFriends() {
     friendSub?.cancel();
     friendSub = null;
@@ -162,7 +160,6 @@ class _ParticipantsPageState extends State<ParticipantsPage> {
     return true;
   }
 
-  /// People swiped away, hidden at once while the delete finishes.
   final removed = <String>{};
   final unfriendChoice = <String, bool>{};
 
@@ -306,7 +303,6 @@ class _ParticipantsPageState extends State<ParticipantsPage> {
                 ),
                 const SizedBox(height: 4),
                 if (person.hasApp)
-                  // Scales down instead of overflowing on narrow screens.
                   const Align(
                     alignment: Alignment.centerLeft,
                     child: FittedBox(

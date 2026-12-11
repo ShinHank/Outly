@@ -25,8 +25,6 @@ const _months = [
 
 DateTime _day(DateTime d) => DateTime(d.year, d.month, d.day);
 
-/// "today", "tomorrow", "on Saturday" or "on Dec 20", for a gala that starts
-/// on [start].
 String _when(DateTime start, DateTime today) {
   if (!start.isAfter(today)) return 'today';
   final ahead = start.difference(today).inDays;
@@ -35,11 +33,6 @@ String _when(DateTime start, DateTime today) {
   return 'on ${_months[start.month - 1]} ${start.day}';
 }
 
-/// One short, useful line for the mascot to say on a gala's page, from the
-/// forecast ([weatherCode] is the Open-Meteo code, -1 when unknown).
-///
-/// Returns null when there is nothing worth saying: no forecast, or the gala
-/// is already over. [now] is only for tests.
 String? galaTip({
   required DateTime start,
   required DateTime last,

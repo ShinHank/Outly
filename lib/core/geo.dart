@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 
-/// Great-circle distance between two coordinates, in km.
 double distanceKm(double lat1, double lon1, double lat2, double lon2) {
   const earthKm = 6371.0;
   double rad(double d) => d * math.pi / 180;
