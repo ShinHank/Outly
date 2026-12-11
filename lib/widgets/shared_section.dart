@@ -146,7 +146,7 @@ class _InvitationsState extends State<_Invitations> {
                                     Text(
                                       list[i].galaName,
                                       maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
+                                      overflow: TextOverflow.fade,
                                       style: duoText(
                                         size: 18,
                                         weight: FontWeight.w900,
@@ -170,22 +170,19 @@ class _InvitationsState extends State<_Invitations> {
                             ],
                           ),
                           const SizedBox(height: 14),
+                          // Two rows so no label has to be squeezed.
+                          DuoButton(
+                            label: "I'm going",
+                            icon: Icons.check_rounded,
+                            dense: true,
+                            expand: true,
+                            sound: null,
+                            onPressed: () => answer(list[i], 'going'),
+                          ),
+                          const SizedBox(height: 10),
                           Row(
                             children: [
                               Expanded(
-                                flex: 5,
-                                child: DuoButton(
-                                  label: "I'm going",
-                                  icon: Icons.check_rounded,
-                                  dense: true,
-                                  expand: true,
-                                  sound: null,
-                                  onPressed: () => answer(list[i], 'going'),
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                flex: 4,
                                 child: DuoButton(
                                   label: 'Deciding',
                                   kind: DuoButtonKind.secondary,
@@ -195,24 +192,15 @@ class _InvitationsState extends State<_Invitations> {
                                   onPressed: () => answer(list[i], 'deciding'),
                                 ),
                               ),
-                              const SizedBox(width: 4),
-                              GestureDetector(
-                                behavior: HitTestBehavior.opaque,
-                                onTap: () => answer(list[i], 'pass'),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 12,
-                                  ),
-                                  child: Text(
-                                    'PASS',
-                                    style: duoText(
-                                      size: 13.5,
-                                      weight: FontWeight.w900,
-                                      color: Duo.red,
-                                      letterSpacing: 0.8,
-                                    ),
-                                  ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: DuoButton(
+                                  label: 'Pass',
+                                  kind: DuoButtonKind.danger,
+                                  dense: true,
+                                  expand: true,
+                                  sound: null,
+                                  onPressed: () => answer(list[i], 'pass'),
                                 ),
                               ),
                             ],

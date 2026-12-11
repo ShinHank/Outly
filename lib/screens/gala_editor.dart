@@ -19,6 +19,7 @@ import '../services/api_service.dart';
 import '../services/local_store.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
+import '../widgets/auth_form.dart';
 import '../widgets/duo.dart';
 import '../widgets/duo_date_picker.dart';
 import '../widgets/nearby_section.dart';
@@ -354,18 +355,19 @@ class _GalaEditorState extends State<GalaEditor> {
         longitude == 0 ||
         locations.any(
           (item) =>
-              item.name == name &&
-              item.latitude == latitude &&
-              item.longitude == longitude,
+              (item.latitude - latitude).abs() < 0.0002 &&
+              (item.longitude - longitude).abs() < 0.0002,
         )) {
       return;
     }
     final hadStops = locations.isNotEmpty;
     setState(() {
-      final previous = activeLocation < locations.length
+      // The first stop added is the primary one. Later stops never take
+      // over; only the user can change it (Make primary).
+      final previous = hadStops && activeLocation < locations.length
           ? locations[activeLocation]
           : null;
-      // New stops land on the same day as the selected stop.
+      // New stops land on the same day as the primary stop.
       final stop = GalaLocation(
         name: name,
         latitude: latitude,
@@ -375,17 +377,14 @@ class _GalaEditorState extends State<GalaEditor> {
         website: website,
       );
       locations.add(stop);
-      // Nearby suggestions are extra stops: the weather and the nearby
-      // search stay anchored to the selected stop.
-      final anchored = keepAnchor && previous != null;
-      resort(anchored ? previous : stop);
-      if (!anchored) {
-        location.clear();
+      resort(previous ?? stop);
+      if (!keepAnchor) location.clear();
+      if (previous == null) {
         lat = latitude;
         lon = longitude;
       }
     });
-    if (!(keepAnchor && hadStops)) loadWeather();
+    if (!hadStops) loadWeather();
   }
 
   void selectLocation(int index) {
@@ -400,23 +399,33 @@ class _GalaEditorState extends State<GalaEditor> {
   }
 
   void removeLocation(int index) {
+    final wasPrimary = index == activeLocation;
+    final keep = !wasPrimary && activeLocation < locations.length
+        ? locations[activeLocation]
+        : null;
     setState(() {
       locations.removeAt(index);
       if (locations.isEmpty) {
         activeLocation = 0;
         lat = 0;
         lon = 0;
-      } else {
-        activeLocation = activeLocation >= locations.length
-            ? locations.length - 1
-            : activeLocation;
-        final selectedLocation = locations[activeLocation];
-        location.text = selectedLocation.name;
-        lat = selectedLocation.latitude;
-        lon = selectedLocation.longitude;
+        location.clear();
+        return;
       }
+      if (keep != null) {
+        // Another stop was removed: the primary stays where the user put it.
+        activeLocation = locations.indexWhere((stop) => identical(stop, keep));
+        if (activeLocation < 0) activeLocation = 0;
+      } else {
+        // The primary itself was removed: fall back to the first stop.
+        activeLocation = 0;
+      }
+      final primary = locations[activeLocation];
+      location.text = primary.name;
+      lat = primary.latitude;
+      lon = primary.longitude;
     });
-    loadWeather();
+    if (wasPrimary) loadWeather();
   }
 
   /// Tapping a stop lists what can be done with it, with plain labels.
@@ -437,7 +446,7 @@ class _GalaEditorState extends State<GalaEditor> {
                 child: Text(
                   shortName(place.name),
                   maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                  overflow: TextOverflow.fade,
                   style: const TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w800,
@@ -449,7 +458,7 @@ class _GalaEditorState extends State<GalaEditor> {
               ListTile(
                 leading: const Icon(Icons.star_outline_rounded),
                 title: const Text('Make primary'),
-                subtitle: const Text('Used for weather and nearby spots'),
+                subtitle: const Text('Weather & nearby'),
                 onTap: () => Navigator.pop(sheetContext, 'primary'),
               ),
             ListTile(
@@ -787,7 +796,13 @@ class _GalaEditorState extends State<GalaEditor> {
     );
   }
 
-  Widget personRow(String name, String note, bool on, VoidCallback? onTap) =>
+  Widget personRow(
+    String name,
+    String note,
+    bool on,
+    VoidCallback? onTap, {
+    bool me = false,
+  }) =>
       Padding(
         padding: const EdgeInsets.only(bottom: 8),
         child: DuoCard(
@@ -795,6 +810,7 @@ class _GalaEditorState extends State<GalaEditor> {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           child: Row(
             children: [
+              if (me) ...[const MeAvatar(radius: 20), const SizedBox(width: 12)],
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -987,7 +1003,7 @@ class _GalaEditorState extends State<GalaEditor> {
                             title: Text(
                               suggestion.name,
                               maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
+                              overflow: TextOverflow.fade,
                             ),
                             onTap: () {
                               addLocation(
@@ -1026,7 +1042,7 @@ class _GalaEditorState extends State<GalaEditor> {
                             child: Text(
                               place.name,
                               maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
+                              overflow: TextOverflow.fade,
                             ),
                           ),
                           if (primary)
@@ -1082,9 +1098,8 @@ class _GalaEditorState extends State<GalaEditor> {
               ),
               isAdded: (place) => locations.any(
                 (item) =>
-                    item.name == place.name &&
-                    (item.latitude - place.latitude).abs() < 0.0001 &&
-                    (item.longitude - place.longitude).abs() < 0.0001,
+                    (item.latitude - place.latitude).abs() < 0.0002 &&
+                    (item.longitude - place.longitude).abs() < 0.0002,
               ),
             ),
           ], icon: Icons.storefront_outlined),
@@ -1109,7 +1124,7 @@ class _GalaEditorState extends State<GalaEditor> {
               onPressed: addParticipantDirectly,
             ),
             const SizedBox(height: 10),
-            personRow('$myName (you)', 'Host', true, null),
+            personRow('$myName (you)', 'Host', true, null, me: true),
             for (final person in peopleList)
               Dismissible(
                 key: ValueKey('person-${person.id}'),
@@ -1228,7 +1243,7 @@ class _GalaEditorState extends State<GalaEditor> {
                           Text(
                             'For ${shortName(place)} on ${dateText(date)}',
                             maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                            overflow: TextOverflow.fade,
                             style: TextStyle(color: context.muted, fontSize: 12),
                           ),
                       ],

@@ -45,7 +45,7 @@ Widget infoRow(IconData icon, String text) => Builder(
           child: Text(
             text,
             maxLines: 2,
-            overflow: TextOverflow.ellipsis,
+            overflow: TextOverflow.fade,
             style: const TextStyle(fontSize: 13.5),
           ),
         ),

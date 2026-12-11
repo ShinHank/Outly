@@ -344,7 +344,9 @@ class DuoChoice extends StatelessWidget {
     final text = Text(
       label,
       maxLines: 1,
-      overflow: TextOverflow.ellipsis,
+      softWrap: false,
+      overflow: TextOverflow.fade,
+      textAlign: TextAlign.center,
       style: duoText(
         size: dense ? 14.5 : 15.5,
         weight: FontWeight.w800,
@@ -369,7 +371,7 @@ class DuoChoice extends StatelessWidget {
         children: [
           // Shrinks a long label to fit instead of cutting it off.
           dense
-              ? text
+              ? Flexible(child: text)
               : Flexible(
                   child: FittedBox(fit: BoxFit.scaleDown, child: text),
                 ),

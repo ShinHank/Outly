@@ -7,7 +7,7 @@ import '../models/location.dart';
 import '../models/nearby_place.dart';
 import '../services/api_service.dart';
 import '../theme/app_theme.dart';
-import 'common.dart';
+import 'duo.dart';
 
 /// SDG 8 (Decent work and economic growth): suggests pasalubong shops,
 /// restaurants, cafes and more around the first stop, and by default hides
@@ -176,43 +176,65 @@ class _NearbySectionState extends State<NearbySection> {
     fetch(category);
   }
 
+  Widget heading(String text) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Text(
+      text.toUpperCase(),
+      style: duoText(
+        size: 12,
+        weight: FontWeight.w900,
+        color: context.duo.muted,
+        letterSpacing: 1.2,
+      ),
+    ),
+  );
+
+  Widget message(String text, {IconData icon = Icons.info_outline_rounded}) =>
+      DuoCard(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: [
+            DuoIconBadge(icon: icon, color: Duo.blue, size: 38),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                text,
+                style: duoText(
+                  size: 14,
+                  weight: FontWeight.w700,
+                  color: context.duo.muted,
+                  height: 1.35,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
+    final duo = context.duo;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (widget.places.length > 1) ...[
-          Text(
-            'Search near',
-            style: TextStyle(
-              color: context.muted,
-              fontWeight: FontWeight.w700,
-              fontSize: 13,
-            ),
-          ),
-          const SizedBox(height: 8),
+          heading('Search near'),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
+            clipBehavior: Clip.none,
             child: Row(
               children: [
                 for (var i = 0; i < widget.places.length; i++)
                   Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: ChoiceChip(
-                      avatar: i == widget.primaryIndex
-                          ? Icon(
-                              Icons.star_rounded,
-                              size: 18,
-                              color: context.brandColor,
-                            )
-                          : null,
-                      label: Text(
-                        '${i + 1}. ${shortName(widget.places[i].name)}',
-                      ),
-                      selected: widget.places[i].latitude == latitude &&
+                    padding: const EdgeInsets.only(right: 8, bottom: 2),
+                    child: DuoChoice(
+                      dense: true,
+                      label:
+                          '${i == widget.primaryIndex ? '★ ' : ''}${i + 1}. ${shortName(widget.places[i].name)}',
+                      selected:
+                          widget.places[i].latitude == latitude &&
                           widget.places[i].longitude == longitude,
-                      showCheckmark: false,
-                      onSelected: (_) => chooseOrigin(widget.places[i]),
+                      onTap: () => chooseOrigin(widget.places[i]),
                     ),
                   ),
               ],
@@ -221,45 +243,50 @@ class _NearbySectionState extends State<NearbySection> {
           const SizedBox(height: 14),
         ],
         if (!hasOrigin)
-          const MessageCard(
-            'Add a location first and we will suggest places nearby.',
-          )
+          message('Add a location to see nearby spots.')
         else ...[
+          heading('Category'),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
+            clipBehavior: Clip.none,
             child: Row(
               children: [
                 for (final option in PlaceCategory.values)
                   Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: ChoiceChip(
-                      avatar: Icon(
-                        option.icon,
-                        size: 18,
-                        color: category == option
-                            ? context.brandColor
-                            : context.muted,
-                      ),
-                      label: Text(option.label),
+                    padding: const EdgeInsets.only(right: 8, bottom: 2),
+                    child: DuoChoice(
+                      dense: true,
+                      label: option.label,
                       selected: category == option,
-                      showCheckmark: false,
-                      onSelected: (_) => select(option),
+                      onTap: () => select(option),
                     ),
                   ),
               ],
             ),
           ),
-          const SizedBox(height: 4),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            dense: true,
-            value: localOnly,
-            onChanged: (value) => setState(() => localOnly = value),
-            title: const Text(
-              'Local independents only',
-              style: TextStyle(fontWeight: FontWeight.w700),
+          const SizedBox(height: 12),
+          DuoCard(
+            padding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Local shops only',
+                    style: duoText(
+                      size: 15,
+                      weight: FontWeight.w800,
+                      color: duo.text,
+                    ),
+                  ),
+                ),
+                Switch(
+                  value: localOnly,
+                  onChanged: (value) => setState(() => localOnly = value),
+                ),
+              ],
             ),
           ),
+          const SizedBox(height: 12),
           results(),
         ],
       ],
@@ -267,6 +294,7 @@ class _NearbySectionState extends State<NearbySection> {
   }
 
   Widget results() {
+    final duo = context.duo;
     if (loading) {
       return const Padding(
         padding: EdgeInsets.symmetric(vertical: 24),
@@ -274,17 +302,25 @@ class _NearbySectionState extends State<NearbySection> {
       );
     }
     if (error != null) {
-      return Card(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            children: [
-              Icon(Icons.cloud_off_outlined, color: context.muted),
-              const SizedBox(width: 12),
-              Expanded(child: Text(error!, style: const TextStyle(fontSize: 13))),
-              TextButton(onPressed: retry, child: const Text('Retry')),
-            ],
-          ),
+      return DuoCard(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: [
+            const DuoIconBadge(
+              icon: Icons.cloud_off_rounded,
+              color: Duo.orange,
+              size: 38,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                'Could not load nearby places.',
+                style: duoText(size: 14, color: duo.text),
+              ),
+            ),
+            const SizedBox(width: 8),
+            DuoButton(label: 'Retry', dense: true, onPressed: retry),
+          ],
         ),
       );
     }
@@ -293,15 +329,17 @@ class _NearbySectionState extends State<NearbySection> {
         .where((place) => !localOnly || !place.isChain)
         .toList();
     if (filtered.isEmpty) {
-      return MessageCard(
+      return message(
         all.isEmpty
-            ? 'No ${category.label.toLowerCase()} found within 1.5 km. OpenStreetMap coverage varies, so try another category.'
-            : 'Only chains found nearby. Turn off "Local independents only" to see them.',
+            ? 'No ${category.label.toLowerCase()} within 1.5 km. Try another category.'
+            : 'Only chains nearby. Turn off "Local shops only" to see them.',
+        icon: Icons.search_off_rounded,
       );
     }
     // A fixed-height window that scrolls on its own, so a long list never
     // pushes the rest of the page away.
-    return Card(
+    return DuoCard(
+      padding: EdgeInsets.zero,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxHeight: _windowHeight),
         child: ListView.separated(
@@ -309,7 +347,8 @@ class _NearbySectionState extends State<NearbySection> {
           padding: EdgeInsets.zero,
           physics: const ClampingScrollPhysics(),
           itemCount: filtered.length,
-          separatorBuilder: (context, index) => const Divider(),
+          separatorBuilder: (context, index) =>
+              Divider(height: 2, thickness: 2, color: duo.border),
           itemBuilder: (_, i) => tile(filtered[i]),
         ),
       ),
@@ -317,23 +356,13 @@ class _NearbySectionState extends State<NearbySection> {
   }
 
   Widget tile(NearbyPlace place) {
+    final duo = context.duo;
     final added = widget.isAdded(place);
     final subtitle = [
       distanceLabel(place.distanceKm),
       if (place.detail.isNotEmpty) place.detail,
     ].join(' · ');
-    return ListTile(
-      leading: CircleAvatar(
-        backgroundColor: context.soft,
-        child: Icon(category.icon, size: 20, color: context.brandColor),
-      ),
-      title: Text(
-        place.name,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: const TextStyle(fontWeight: FontWeight.w700),
-      ),
-      subtitle: Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis),
+    return InkWell(
       // Tap a place to read about it before deciding to add it.
       onTap: () => openPlacePage(
         context,
@@ -343,13 +372,69 @@ class _NearbySectionState extends State<NearbySection> {
         longitude: place.longitude,
         website: place.website,
       ),
-      trailing: added
-          ? Icon(Icons.check_circle, color: context.brandColor)
-          : IconButton(
-              tooltip: 'Add as a stop',
-              icon: Icon(Icons.add_circle_outline, color: context.brandColor),
-              onPressed: () => widget.onAdd(place),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
+        child: Row(
+          children: [
+            DuoIconBadge(icon: category.icon, color: Duo.blue, size: 40),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    place.name,
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.fade,
+                    style: duoText(
+                      size: 15.5,
+                      weight: FontWeight.w900,
+                      color: duo.text,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.fade,
+                    style: duoText(
+                      size: 13,
+                      weight: FontWeight.w700,
+                      color: duo.muted,
+                    ),
+                  ),
+                ],
+              ),
             ),
+            const SizedBox(width: 8),
+            // Same size, circle and icon in both states so the check sits
+            // exactly where the plus was.
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: added ? null : () => widget.onAdd(place),
+              child: Tooltip(
+                message: added ? 'Added' : 'Add as a stop',
+                child: Container(
+                  width: 36,
+                  height: 36,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: added ? Duo.green : context.brandColor,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    added ? Icons.check_rounded : Icons.add_rounded,
+                    color: Colors.white,
+                    size: 22,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

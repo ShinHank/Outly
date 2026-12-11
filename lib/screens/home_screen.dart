@@ -18,6 +18,7 @@ import '../services/sfx.dart';
 import '../theme/app_theme.dart';
 import '../theme/theme_controller.dart';
 import '../widgets/friend_requests.dart';
+import '../widgets/auth_form.dart';
 import '../widgets/duo.dart';
 import '../widgets/mascot.dart';
 import '../widgets/shared_section.dart';
@@ -346,7 +347,15 @@ class _HomeScreenState extends State<HomeScreen> {
             color: Duo.purple,
             onTap: () => showThemeSheet(context),
           ),
-          const SizedBox(width: 12),
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => setState(() => tab = 3),
+            child: const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 8),
+              child: MeAvatar(radius: 16),
+            ),
+          ),
+          const SizedBox(width: 6),
         ],
       ),
       body: IndexedStack(
@@ -874,7 +883,7 @@ class _HomeScreenState extends State<HomeScreen> {
           child: Text(
             text,
             maxLines: 2,
-            overflow: TextOverflow.ellipsis,
+            overflow: TextOverflow.fade,
             style: duoText(
               size: 14.5,
               weight: FontWeight.w800,
@@ -901,7 +910,7 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Text(
                 next.name,
                 maxLines: 3,
-                overflow: TextOverflow.ellipsis,
+                overflow: TextOverflow.fade,
                 style: duoText(
                   size: 26,
                   weight: FontWeight.w900,
@@ -1010,7 +1019,7 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Text(
               text,
               maxLines: 2,
-              overflow: TextOverflow.ellipsis,
+              overflow: TextOverflow.fade,
               style: duoText(
                 size: 13.5,
                 weight: FontWeight.w700,
@@ -1099,7 +1108,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       Text(
                         gala.name,
                         maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
+                        overflow: TextOverflow.fade,
                         style: duoText(
                           size: 19,
                           weight: FontWeight.w900,

@@ -164,7 +164,7 @@ class MascotBubble extends StatelessWidget {
             child: Text(
               text,
               maxLines: 3,
-              overflow: TextOverflow.ellipsis,
+              overflow: TextOverflow.fade,
               style: duoText(
                 size: 13,
                 weight: FontWeight.w800,

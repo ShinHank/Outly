@@ -24,6 +24,7 @@ import '../services/api_service.dart';
 import '../services/local_store.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
+import '../widgets/auth_form.dart';
 import '../widgets/duo.dart';
 import '../services/people.dart';
 import '../widgets/expense_dialog.dart';
@@ -252,7 +253,7 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
         title: Text(
           gala.name,
           maxLines: 1,
-          overflow: TextOverflow.ellipsis,
+          overflow: TextOverflow.fade,
           style: duoText(size: 20, weight: FontWeight.w900),
         ),
         actions: [
@@ -384,31 +385,14 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
 
   /// The plan text, set in a note card with a coloured edge.
   Widget planNote() => DuoCard(
-    padding: const EdgeInsets.fromLTRB(16, 16, 18, 16),
-    child: IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Container(
-            width: 5,
-            decoration: BoxDecoration(
-              color: Duo.orange,
-              borderRadius: BorderRadius.circular(3),
-            ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Text(
-              gala.plan.trim(),
-              style: duoText(
-                size: 16,
-                weight: FontWeight.w600,
-                color: context.duo.text,
-                height: 1.5,
-              ),
-            ),
-          ),
-        ],
+    padding: const EdgeInsets.all(18),
+    child: Text(
+      gala.plan.trim(),
+      style: duoText(
+        size: 16,
+        weight: FontWeight.w600,
+        color: context.duo.text,
+        height: 1.5,
       ),
     ),
   );
@@ -658,7 +642,7 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
                     Text(
                       e.title,
                       maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                      overflow: TextOverflow.fade,
                       style: duoText(
                         size: 16,
                         weight: FontWeight.w800,
@@ -667,9 +651,9 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'Paid by ${nameOf(e.paidBy)} · split $ways way${ways == 1 ? '' : 's'}',
+                      '${nameOf(e.paidBy)} paid · ÷ $ways',
                       maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                      overflow: TextOverflow.fade,
                       style: duoText(
                         size: 13,
                         weight: FontWeight.w600,
@@ -875,6 +859,101 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
     ),
   );
 
+  /// The hero's locations: a few numbered stops, then a "+N more" count, so a
+  /// long trip stays tidy instead of one run-on line.
+  Widget heroStops(List<GalaLocation> places) {
+    const shown = 3;
+    final visible = places.take(shown).toList();
+    final extra = places.length - visible.length;
+    final white = Colors.white;
+    Widget badge(String label) => Container(
+      width: 22,
+      height: 22,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: white.withValues(alpha: 0.22),
+        shape: BoxShape.circle,
+      ),
+      child: Text(
+        label,
+        style: duoText(size: 12, weight: FontWeight.w900, color: white),
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(top: 9),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            Icons.location_on_rounded,
+            size: 20,
+            color: white.withValues(alpha: 0.92),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (places.length > shown)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Text(
+                      '${places.length} stops',
+                      style: duoText(
+                        size: 15.5,
+                        weight: FontWeight.w900,
+                        color: white,
+                      ),
+                    ),
+                  ),
+                for (var i = 0; i < visible.length; i++)
+                  Padding(
+                    padding: EdgeInsets.only(top: i == 0 ? 0 : 6),
+                    child: Row(
+                      children: [
+                        badge('${i + 1}'),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            shortName(visible[i].name),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: duoText(
+                              size: 15,
+                              weight: FontWeight.w800,
+                              color: white,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                if (extra > 0)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Row(
+                      children: [
+                        badge('+'),
+                        const SizedBox(width: 10),
+                        Text(
+                          '$extra more · see Locations below',
+                          style: duoText(
+                            size: 14,
+                            weight: FontWeight.w700,
+                            color: white.withValues(alpha: 0.9),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget headerCard() {
     final accent = context.accent;
     final weatherText = liveWeather?.summary ?? gala.weather;
@@ -970,11 +1049,7 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
                         ? '${longDateRange(gala.date, gala.endDate)} · ${gala.dayCount} days'
                         : longDate(gala.date),
                   ),
-                  if (places.isNotEmpty)
-                    heroLine(
-                      Icons.location_on_rounded,
-                      places.map((p) => shortName(p.name)).join(' · '),
-                    ),
+                  if (places.isNotEmpty) heroStops(places),
                   if (weatherText.isNotEmpty) ...[
                     const SizedBox(height: 14),
                     heroChip(
@@ -1048,7 +1123,7 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
                 child: Text(
                   shortName(place.name),
                   maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                  overflow: TextOverflow.fade,
                   style: const TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w800,
@@ -1336,7 +1411,7 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
                         child: Text(
                           place.name,
                           maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
+                          overflow: TextOverflow.fade,
                           style: duoText(
                             size: 13,
                             weight: FontWeight.w600,
@@ -1408,23 +1483,26 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
       ),
       child: Row(
         children: [
-          Container(
-            width: 46,
-            height: 46,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: tone.withValues(alpha: 0.2),
-              shape: BoxShape.circle,
-            ),
-            child: Text(
-              person.name.isEmpty ? '?' : person.name[0].toUpperCase(),
-              style: duoText(
-                size: 19,
-                weight: FontWeight.w900,
-                color: duoShade(tone, 0.18),
+          if (isHost)
+            const MeAvatar(radius: 23)
+          else
+            Container(
+              width: 46,
+              height: 46,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: tone.withValues(alpha: 0.2),
+                shape: BoxShape.circle,
+              ),
+              child: Text(
+                person.name.isEmpty ? '?' : person.name[0].toUpperCase(),
+                style: duoText(
+                  size: 19,
+                  weight: FontWeight.w900,
+                  color: duoShade(tone, 0.18),
+                ),
               ),
             ),
-          ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -1433,7 +1511,7 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
                 Text(
                   person.name.isEmpty ? 'Unnamed' : person.name,
                   maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                  overflow: TextOverflow.fade,
                   style: duoText(
                     size: 16.5,
                     weight: FontWeight.w800,
@@ -1444,7 +1522,7 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
                 Text(
                   sub,
                   maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                  overflow: TextOverflow.fade,
                   style: duoText(
                     size: 13,
                     weight: FontWeight.w600,

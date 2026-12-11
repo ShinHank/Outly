@@ -239,7 +239,7 @@ class PlanCard extends StatelessWidget {
         child: Text(
           text,
           maxLines: 1,
-          overflow: TextOverflow.ellipsis,
+          overflow: TextOverflow.fade,
           style: _t(12, color: _s == 3 ? const Color(0xFF444444) : _text),
         ),
       ),
@@ -333,7 +333,7 @@ class PlanCard extends StatelessWidget {
               child: Text(
                 weatherText,
                 maxLines: 2,
-                overflow: TextOverflow.ellipsis,
+                overflow: TextOverflow.fade,
                 style: _t(12, weight: FontWeight.w600, color: fg, height: 1.2),
               ),
             ),
@@ -522,7 +522,7 @@ class PlanCard extends StatelessWidget {
               child: Text(
                 shortName(stop.name),
                 maxLines: 2,
-                overflow: TextOverflow.ellipsis,
+                overflow: TextOverflow.fade,
                 style: _t(15, height: 1.2),
               ),
             ),
@@ -639,7 +639,7 @@ class PlanCard extends StatelessWidget {
         child: Text(
           label,
           maxLines: 3,
-          overflow: TextOverflow.ellipsis,
+          overflow: TextOverflow.fade,
           style: _t(30, color: onColor, height: 1.08, display: true),
         ),
       );
@@ -647,7 +647,7 @@ class PlanCard extends StatelessWidget {
     return Text(
       label,
       maxLines: 3,
-      overflow: TextOverflow.ellipsis,
+      overflow: TextOverflow.fade,
       style: _t(
         34,
         weight: _s == 3 ? FontWeight.w800 : FontWeight.w900,
@@ -662,7 +662,7 @@ class PlanCard extends StatelessWidget {
     final text = Text(
       plan.trim(),
       maxLines: 12,
-      overflow: TextOverflow.ellipsis,
+      overflow: TextOverflow.fade,
       style: _t(
         14,
         weight: _s == 0 ? FontWeight.w400 : FontWeight.w600,
@@ -792,7 +792,7 @@ class PlanCard extends StatelessWidget {
             Text(
               people.map((p) => p.trim()).join(', '),
               maxLines: 4,
-              overflow: TextOverflow.ellipsis,
+              overflow: TextOverflow.fade,
               style: _t(13, weight: FontWeight.w600, height: 1.35),
             ),
             const SizedBox(height: 26),

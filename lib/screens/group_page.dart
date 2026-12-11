@@ -40,7 +40,7 @@ class GroupPage extends StatefulWidget {
 class _GroupPageState extends State<GroupPage> {
   Scaffold shell(Widget body, {PreferredSizeWidget? bottom}) => Scaffold(
     appBar: AppBar(
-      title: Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+      title: Text(widget.title, maxLines: 1, overflow: TextOverflow.fade, softWrap: false),
       bottom: bottom,
     ),
     body: body,
@@ -350,12 +350,13 @@ class _PeopleTab extends StatelessWidget {
                 const SizedBox(height: 10),
                 Row(
                   children: [
-                    for (final (value, label) in const [
-                      ('going', 'Going'),
-                      ('deciding', 'Deciding'),
-                      ('pass', 'Pass'),
+                    for (final (value, label, flex) in const [
+                      ('going', 'Going', 4),
+                      ('deciding', 'Deciding', 5),
+                      ('pass', 'Pass', 3),
                     ])
                       Expanded(
+                        flex: flex,
                         child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 3),
                           child: DuoChoice(
@@ -420,7 +421,10 @@ class _PeopleTab extends StatelessWidget {
                       Flexible(
                         child: Text(
                           '${rsvpLabels[m.rsvp]} · ${roleLabels[m.role] ?? m.role}',
-                          overflow: TextOverflow.ellipsis,
+                          maxLines: 1,
+                          overflow: TextOverflow.fade,
+                          softWrap: false,
+                          overflow: TextOverflow.fade,
                         ),
                       ),
                     ],

@@ -154,11 +154,16 @@ class _GalaCalendarPageState extends State<GalaCalendarPage> {
           ),
         ),
         if (!showingToday || !sameDay(selected, today))
-          DuoButton(
-            label: 'Today',
-            kind: DuoButtonKind.secondary,
-            dense: true,
-            onPressed: () => _goTo(today),
+          // Side gaps keep it off the title and arrows; the top gap evens out
+          // the button's lip so it lines up with them.
+          Padding(
+            padding: const EdgeInsets.fromLTRB(10, 3, 6, 0),
+            child: DuoButton(
+              label: 'Today',
+              kind: DuoButtonKind.secondary,
+              dense: true,
+              onPressed: () => _goTo(today),
+            ),
           ),
         DuoIconButton(
           tooltip: 'Previous month',
@@ -306,7 +311,7 @@ class _GalaCalendarPageState extends State<GalaCalendarPage> {
                       Text(
                         gala.name,
                         maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
+                        overflow: TextOverflow.fade,
                         style: duoText(
                           size: 18,
                           weight: FontWeight.w900,

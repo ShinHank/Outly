@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../models/avatar.dart';
+import '../models/cloud_models.dart';
 import '../services/cloud.dart';
+import '../services/people.dart';
 import '../theme/app_theme.dart';
 import '../services/sfx.dart';
 import 'common.dart';
@@ -275,6 +277,34 @@ class Avatar extends StatelessWidget {
                 fontSize: radius * 0.85,
               ),
             ),
+    );
+  }
+}
+
+/// Your own avatar, kept in step with your profile (picture, colour, name)
+/// wherever you appear in the app. Falls back to your initial when signed out.
+class MeAvatar extends StatelessWidget {
+  const MeAvatar({super.key, this.radius = 20});
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    final cloud = Cloud.instance;
+    if (!cloud.ready || cloud.user == null) {
+      return Avatar(name: myName, colorValue: avatarColors.first, radius: radius);
+    }
+    return StreamBuilder<UserProfile?>(
+      stream: cloud.profileStream(),
+      builder: (context, snap) {
+        final profile = snap.data;
+        return Avatar(
+          name: profile != null && profile.displayName.trim().isNotEmpty
+              ? profile.displayName
+              : myName,
+          colorValue: profile?.colorValue ?? avatarColors.first,
+          radius: radius,
+        );
+      },
     );
   }
 }
