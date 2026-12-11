@@ -21,6 +21,7 @@ import '../services/sfx.dart';
 import '../theme/app_theme.dart';
 import '../theme/theme_controller.dart';
 import '../widgets/friend_requests.dart';
+import '../widgets/leave_gala.dart';
 import '../widgets/auth_form.dart';
 import '../widgets/duo_date_picker.dart';
 import '../widgets/duo.dart';
@@ -66,6 +67,7 @@ class _HomeScreenState extends State<HomeScreen> {
   _Section section = _Section.mine;
   _Sort sort = _Sort.date;
   DateTimeRange? dateRange;
+  bool filtersOpen = false;
 
   List<SharedGala> groups = [];
   StreamSubscription<User?>? authSub;
@@ -1011,9 +1013,85 @@ class _HomeScreenState extends State<HomeScreen> {
     final recentLabel = section == _Section.mine
         ? 'Recently created'
         : 'Recently invited';
+    final active =
+        (filter != _Filter.all ? 1 : 0) +
+        (range != null ? 1 : 0) +
+        (sort != _Sort.date ? 1 : 0);
+    final accent = context.brandColor;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => setState(() => filtersOpen = !filtersOpen),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Row(
+              children: [
+                Icon(Icons.tune_rounded, size: 20, color: duo.muted),
+                const SizedBox(width: 8),
+                Text(
+                  'Filters & sort',
+                  style: duoText(
+                    size: 14.5,
+                    weight: FontWeight.w800,
+                    color: duo.muted,
+                  ),
+                ),
+                if (active > 0) ...[
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 1,
+                    ),
+                    decoration: BoxDecoration(
+                      color: accent,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      '$active',
+                      style: duoText(
+                        size: 12,
+                        weight: FontWeight.w900,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ],
+                const Spacer(),
+                AnimatedRotation(
+                  turns: filtersOpen ? 0.5 : 0,
+                  duration: const Duration(milliseconds: 200),
+                  child: Icon(
+                    Icons.keyboard_arrow_down_rounded,
+                    color: duo.muted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        AnimatedSize(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOut,
+          alignment: Alignment.topCenter,
+          child: filtersOpen ? filterRows(labels, range, recentLabel) : const SizedBox(width: double.infinity),
+        ),
+      ],
+    );
+  }
+
+  Widget filterRows(
+    Map<_Filter, String> labels,
+    DateTimeRange? range,
+    String recentLabel,
+  ) {
+    final duo = context.duo;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 8),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(
@@ -1366,9 +1444,7 @@ class _HomeScreenState extends State<HomeScreen> {
         if (places.isNotEmpty)
           heroLine(
             Icons.location_on_rounded,
-            places.length == 1
-                ? shortName(places.first.name)
-                : '${shortName(places.first.name)} +${places.length - 1} more',
+            shortName(places[next.primaryIndex].name),
           ),
         if (count > 1)
           heroLine(Icons.people_alt_rounded, '$count participants'),
@@ -1541,6 +1617,36 @@ class _HomeScreenState extends State<HomeScreen> {
                                   ),
                                 ],
                               ),
+                            )
+                          else if (shared.ownerId != me)
+                            SizedBox(
+                              width: 32,
+                              height: 28,
+                              child: PopupMenuButton<String>(
+                                padding: EdgeInsets.zero,
+                                icon: Icon(
+                                  Icons.more_horiz_rounded,
+                                  color: duo.muted,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
+                                onSelected: (value) async {
+                                  if (value == 'leave') {
+                                    await leaveGala(
+                                      context,
+                                      galaId: gala.id,
+                                      name: gala.name,
+                                    );
+                                  }
+                                },
+                                itemBuilder: (_) => const [
+                                  PopupMenuItem(
+                                    value: 'leave',
+                                    child: Text('Leave gala'),
+                                  ),
+                                ],
+                              ),
                             ),
                         ],
                       ),
@@ -1564,9 +1670,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         Icons.location_on_rounded,
                         places.isEmpty
                             ? 'Location not set'
-                            : places
-                                  .map((item) => shortName(item.name))
-                                  .join(' · '),
+                            : shortName(places[gala.primaryIndex].name),
                       ),
                       if (gala.weather.isNotEmpty)
                         cardInfo(

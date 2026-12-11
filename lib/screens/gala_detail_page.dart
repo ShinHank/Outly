@@ -32,6 +32,7 @@ import '../services/people.dart';
 import '../widgets/person_avatar.dart';
 import '../widgets/expense_dialog.dart';
 import '../widgets/group_actions.dart';
+import '../widgets/leave_gala.dart';
 import '../widgets/mascot.dart';
 import '../widgets/plan_card.dart';
 import 'gala_editor.dart';
@@ -122,6 +123,15 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
       });
       refreshWeather();
     }
+  }
+
+  Future<void> leave() async {
+    final left = await leaveGala(
+      context,
+      galaId: gala.id,
+      name: gala.name,
+    );
+    if (left && mounted) Navigator.of(context).pop();
   }
 
   void openGroup([int tab = 0]) => Navigator.push<void>(
@@ -255,6 +265,12 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
               tooltip: 'Edit gala',
               onPressed: edit,
               icon: const Icon(Icons.edit_outlined),
+            ),
+          if (widget.shared)
+            IconButton(
+              tooltip: 'Leave gala',
+              onPressed: leave,
+              icon: const Icon(Icons.logout_rounded),
             ),
         ],
       ),
