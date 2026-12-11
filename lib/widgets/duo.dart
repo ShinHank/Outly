@@ -367,7 +367,12 @@ class DuoChoice extends StatelessWidget {
         mainAxisSize: dense ? MainAxisSize.min : MainAxisSize.max,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          dense ? text : Flexible(child: text),
+          // Shrinks a long label to fit instead of cutting it off.
+          dense
+              ? text
+              : Flexible(
+                  child: FittedBox(fit: BoxFit.scaleDown, child: text),
+                ),
           if (count > 0) ...[
             const SizedBox(width: 8),
             Container(

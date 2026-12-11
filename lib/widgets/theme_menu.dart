@@ -114,7 +114,7 @@ class _ThemeSheetState extends State<_ThemeSheet> {
             Row(
               children: [
                 for (var i = 0; i < _modes.length; i++) ...[
-                  if (i > 0) const SizedBox(width: 10),
+                  if (i > 0) const SizedBox(width: 8),
                   Expanded(
                     child: DuoChoice(
                       label: _modes[i].$2,
