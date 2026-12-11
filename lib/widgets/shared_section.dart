@@ -3,8 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../models/cloud_models.dart';
 import '../services/cloud.dart';
-import '../theme/app_theme.dart';
-import 'common.dart';
+import 'pop.dart';
 
 /// Pending gala invitations (answer them right here). Galas other people
 /// shared with you are listed in the "Shared with you" tab on the home screen.
@@ -77,49 +76,88 @@ class _InvitationsState extends State<_Invitations> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Invitations',
-              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, letterSpacing: -0.4),
+            Row(
+              children: [
+                Text(
+                  'Invitations',
+                  style: popDisplay(
+                    size: 24,
+                    color: Theme.of(context).colorScheme.onSurface,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Transform.rotate(
+                  angle: -0.2,
+                  child: const Icon(
+                    Icons.mail_rounded,
+                    color: PopColors.sun,
+                    size: 24,
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 12),
             for (final invite in list)
-              Card(
-                color: context.soft,
-                child: Padding(
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: PopBox(
+                  color: PopColors.lilac,
+                  radius: 26,
                   padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        invite.galaName,
-                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        '${invite.invitedByName.isEmpty ? 'Someone' : invite.invitedByName} '
-                        'invited you · ${roleLabels[invite.role] ?? invite.role}',
-                        style: TextStyle(color: context.muted, fontSize: 13),
-                      ),
-                      const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 4,
-                        children: [
-                          FilledButton(
-                            onPressed: () => answer(invite, 'going'),
-                            child: const Text("I'm going"),
-                          ),
-                          FilledButton.tonal(
-                            onPressed: () => answer(invite, 'deciding'),
-                            child: const Text('Deciding'),
-                          ),
-                          TextButton(
-                            onPressed: () => answer(invite, 'pass'),
-                            child: const Text('Pass'),
-                          ),
-                        ],
-                      ),
-                    ],
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          invite.galaName,
+                          style: popDisplay(size: 20, height: 1.1),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          '${invite.invitedByName.isEmpty ? 'Someone' : invite.invitedByName} '
+                          'invited you · ${roleLabels[invite.role] ?? invite.role}',
+                          style: popBody(size: 13.5),
+                        ),
+                        const SizedBox(height: 12),
+                        Wrap(
+                          spacing: 10,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            PopButton(
+                              label: "I'm going",
+                              icon: Icons.check_rounded,
+                              dense: true,
+                              onPressed: () => answer(invite, 'going'),
+                            ),
+                            PopButton(
+                              label: 'Deciding',
+                              color: Colors.white,
+                              dense: true,
+                              onPressed: () => answer(invite, 'deciding'),
+                            ),
+                            GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () => answer(invite, 'pass'),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 10,
+                                ),
+                                child: Text(
+                                  'Pass',
+                                  style: popDisplay(
+                                    size: 15,
+                                    color: PopColors.ink,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),

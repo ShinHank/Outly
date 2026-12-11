@@ -3,6 +3,14 @@ import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 import '../theme/theme_controller.dart';
 
+/// Opens the theme sheet (mode, accent colour, black background).
+Future<void> showThemeSheet(BuildContext context) => showModalBottomSheet<void>(
+  context: context,
+  showDragHandle: true,
+  isScrollControlled: true,
+  builder: (_) => const _ThemeSheet(),
+);
+
 /// App bar button that opens the theme sheet.
 class ThemeMenuButton extends StatelessWidget {
   const ThemeMenuButton({super.key});
@@ -11,12 +19,7 @@ class ThemeMenuButton extends StatelessWidget {
   Widget build(BuildContext context) => IconButton(
     tooltip: 'Theme',
     icon: const Icon(Icons.palette_outlined),
-    onPressed: () => showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (_) => const _ThemeSheet(),
-    ),
+    onPressed: () => showThemeSheet(context),
   );
 }
 

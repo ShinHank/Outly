@@ -15,8 +15,8 @@ import '../services/people.dart';
 import '../services/local_store.dart';
 import '../services/reminders.dart';
 import '../theme/app_theme.dart';
-import '../widgets/common.dart';
 import '../widgets/friend_requests.dart';
+import '../widgets/pop.dart';
 import '../widgets/shared_section.dart';
 import '../widgets/theme_menu.dart';
 import 'calendar_page.dart';
@@ -262,42 +262,60 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final pop = context.pop;
     if (loading) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      return Scaffold(
+        backgroundColor: pop.bg,
+        body: Center(child: CircularProgressIndicator(color: context.accent)),
+      );
     }
+    final onHome = tab == 0;
+    final ink = Theme.of(context).colorScheme.onSurface;
     return Scaffold(
+      backgroundColor: onHome ? pop.bg : null,
       appBar: AppBar(
+        toolbarHeight: 74,
+        titleSpacing: 20,
+        backgroundColor: onHome ? pop.bg : null,
         title: Row(
           children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [context.accentDeep, context.accent],
+            PopBox(
+              color: context.accent,
+              radius: 15,
+              depth: 3,
+              border: 2.2,
+              child: const SizedBox(
+                width: 40,
+                height: 40,
+                child: Icon(
+                  Icons.explore_rounded,
+                  color: Colors.white,
+                  size: 24,
                 ),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const Icon(
-                Icons.explore_rounded,
-                color: Colors.white,
-                size: 20,
               ),
             ),
-            const SizedBox(width: 10),
-            const Text('Outly'),
+            const SizedBox(width: 12),
+            Text('Outly', style: popDisplay(size: 32, color: ink)),
           ],
         ),
         actions: [
-          IconButton(
+          PopIconButton(
             tooltip: 'Travel insights',
-            icon: const Icon(Icons.insights_outlined),
-            onPressed: () => Navigator.push<void>(
+            icon: Icons.auto_graph_rounded,
+            color: PopColors.sky,
+            onTap: () => Navigator.push<void>(
               context,
               MaterialPageRoute(builder: (_) => const InsightsScreen()),
             ),
           ),
-          const ThemeMenuButton(),
+          const SizedBox(width: 12),
+          PopIconButton(
+            tooltip: 'Theme',
+            icon: Icons.palette_rounded,
+            color: PopColors.blush,
+            onTap: () => showThemeSheet(context),
+          ),
+          const SizedBox(width: 20),
         ],
       ),
       body: IndexedStack(
@@ -315,43 +333,34 @@ class _HomeScreenState extends State<HomeScreen> {
         ],
       ),
       floatingActionButton: tab <= 1
-          ? FloatingActionButton.extended(
-              onPressed: edit,
-              backgroundColor: context.brandColor,
-              foregroundColor: context.onBrand,
-              elevation: 2,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(18),
-              ),
-              icon: const Icon(Icons.add),
-              label: const Text(
-                'New gala',
-                style: TextStyle(fontWeight: FontWeight.w700),
-              ),
+          ? PopButton(
+              label: 'New gala',
+              icon: Icons.add_rounded,
+              onPressed: () => edit(),
             )
           : null,
-      bottomNavigationBar: NavigationBar(
+      bottomNavigationBar: PopNavBar(
         selectedIndex: tab,
-        onDestinationSelected: (index) => setState(() => tab = index),
-        destinations: [
-          const NavigationDestination(
+        onSelected: (index) => setState(() => tab = index),
+        items: const [
+          PopNavItem(
             icon: Icon(Icons.event_outlined),
-            selectedIcon: Icon(Icons.event),
+            selectedIcon: Icon(Icons.event_rounded),
             label: 'Galas',
           ),
-          const NavigationDestination(
+          PopNavItem(
             icon: Icon(Icons.calendar_month_outlined),
-            selectedIcon: Icon(Icons.calendar_month),
+            selectedIcon: Icon(Icons.calendar_month_rounded),
             label: 'Calendar',
           ),
-          const NavigationDestination(
+          PopNavItem(
             icon: FriendRequestBadge(child: Icon(Icons.people_outline)),
-            selectedIcon: FriendRequestBadge(child: Icon(Icons.people)),
+            selectedIcon: FriendRequestBadge(child: Icon(Icons.people_rounded)),
             label: 'People',
           ),
-          const NavigationDestination(
+          PopNavItem(
             icon: Icon(Icons.account_circle_outlined),
-            selectedIcon: Icon(Icons.account_circle),
+            selectedIcon: Icon(Icons.account_circle_rounded),
             label: 'Profile',
           ),
         ],
@@ -400,40 +409,37 @@ class _HomeScreenState extends State<HomeScreen> {
     );
     return RefreshIndicator(
       onRefresh: load,
-      color: context.brandColor,
+      color: context.accent,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 110),
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 120),
         children: [
           hero(upcoming.isEmpty ? null : upcoming.first),
-          const SizedBox(height: 14),
+          const SizedBox(height: 18),
           Row(
             children: [
-              stat(Icons.event_available_rounded, '${galas.length}', 'Galas'),
-              const SizedBox(width: 10),
-              stat(Icons.people_alt_outlined, '$totalGuests', 'Participants'),
+              stat(
+                Icons.event_available_rounded,
+                '${galas.length}',
+                'Galas',
+                PopColors.sun,
+                -0.018,
+              ),
+              const SizedBox(width: 14),
+              stat(
+                Icons.people_alt_rounded,
+                '$totalGuests',
+                'Participants',
+                PopColors.blush,
+                0.018,
+              ),
             ],
           ),
           const SharedSection(),
-          const SizedBox(height: 20),
+          const SizedBox(height: 22),
           sectionTabs(sharedGroups.length),
           const SizedBox(height: 14),
-          SegmentedButton<_Filter>(
-            showSelectedIcon: false,
-            style: SegmentedButton.styleFrom(
-              selectedBackgroundColor: context.soft,
-              selectedForegroundColor: context.brandColor,
-              foregroundColor: context.muted,
-              side: BorderSide(color: context.border),
-            ),
-            segments: const [
-              ButtonSegment(value: _Filter.all, label: Text('All')),
-              ButtonSegment(value: _Filter.upcoming, label: Text('Upcoming')),
-              ButtonSegment(value: _Filter.past, label: Text('Past')),
-            ],
-            selected: {filter},
-            onSelectionChanged: (value) => setState(() => filter = value.first),
-          ),
-          const SizedBox(height: 14),
+          filterChips(),
+          const SizedBox(height: 16),
           if (section == _Section.mine) ...[
             if (shown.isEmpty)
               emptyState(galas.isEmpty)
@@ -450,22 +456,30 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  /// "Your galas" / "Shared with you" switcher, drawn as two tabs.
+  /// "Your galas" / "Shared with you" switcher, drawn as a chunky toggle.
   Widget sectionTabs(int sharedCount) {
+    final pop = context.pop;
     Widget tabButton(_Section value, String label, {int count = 0}) {
       final selected = section == value;
       return Expanded(
-        child: InkWell(
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
           onTap: () => setState(() => section = value),
-          child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 12),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            padding: const EdgeInsets.symmetric(vertical: 11),
             decoration: BoxDecoration(
-              border: Border(
-                bottom: BorderSide(
-                  color: selected ? context.brandColor : Colors.transparent,
-                  width: 3,
-                ),
+              color: selected ? context.accent : Colors.transparent,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: selected ? PopColors.ink : Colors.transparent,
+                width: 2.2,
               ),
+              boxShadow: selected
+                  ? const [
+                      BoxShadow(color: PopColors.ink, offset: Offset(0, 3)),
+                    ]
+                  : null,
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -473,18 +487,31 @@ class _HomeScreenState extends State<HomeScreen> {
                 Flexible(
                   child: Text(
                     label,
+                    maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: -0.2,
-                      color: selected ? context.brandColor : context.muted,
+                    style: popDisplay(
+                      size: 16,
+                      color: selected ? Colors.white : context.muted,
                     ),
                   ),
                 ),
                 if (count > 0) ...[
                   const SizedBox(width: 6),
-                  pill('$count', color: selected ? context.brandColor : context.muted),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 1,
+                    ),
+                    decoration: BoxDecoration(
+                      color: PopColors.sun,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: PopColors.ink, width: 1.6),
+                    ),
+                    child: Text(
+                      '$count',
+                      style: popDisplay(size: 12, color: PopColors.ink),
+                    ),
+                  ),
                 ],
               ],
             ),
@@ -493,64 +520,143 @@ class _HomeScreenState extends State<HomeScreen> {
       );
     }
 
-    return DecoratedBox(
+    return Container(
+      padding: const EdgeInsets.all(5),
       decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: context.border)),
+        color: pop.surface,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: pop.line, width: 2.5),
       ),
       child: Row(
         children: [
           tabButton(_Section.mine, 'Your galas'),
+          const SizedBox(width: 4),
           tabButton(_Section.shared, 'Shared with you', count: sharedCount),
         ],
       ),
     );
   }
 
-  Widget sharedEmptyState(bool signedOut, bool noneAtAll) => Card(
-    child: Padding(
-      padding: const EdgeInsets.all(28),
+  /// All / Upcoming / Past as sticker chips. They scroll sideways if the
+  /// screen is narrow, so labels never wrap.
+  Widget filterChips() {
+    final pop = context.pop;
+    const labels = {
+      _Filter.all: 'All',
+      _Filter.upcoming: 'Upcoming',
+      _Filter.past: 'Past',
+    };
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          for (final entry in labels.entries) ...[
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => setState(() => filter = entry.key),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 140),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 18,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: filter == entry.key ? PopColors.sun : pop.surface,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: filter == entry.key ? PopColors.ink : pop.line,
+                    width: 2.2,
+                  ),
+                  boxShadow: filter == entry.key
+                      ? const [
+                          BoxShadow(color: PopColors.ink, offset: Offset(0, 3)),
+                        ]
+                      : null,
+                ),
+                child: Text(
+                  entry.value,
+                  style: popDisplay(
+                    size: 15,
+                    color: filter == entry.key
+                        ? PopColors.ink
+                        : Theme.of(context).colorScheme.onSurface,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget emptyCard({
+    required String title,
+    required String body,
+    Color? color,
+  }) => PopBox(
+    color: color,
+    radius: 28,
+    padding: const EdgeInsets.fromLTRB(24, 22, 24, 26),
+    child: SizedBox(
+      width: double.infinity,
       child: Column(
         children: [
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(color: context.soft, shape: BoxShape.circle),
-            child: Icon(Icons.groups_2_outlined, size: 36, color: context.brandColor),
-          ),
-          const SizedBox(height: 14),
+          const OutyMascot(size: 92),
+          const SizedBox(height: 10),
           Text(
-            signedOut
-                ? 'Sign in to see shared galas'
-                : (noneAtAll ? 'Nothing shared with you yet' : 'Nothing here yet'),
-            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
+            title,
+            textAlign: TextAlign.center,
+            style: popDisplay(size: 22, height: 1.1),
           ),
           const SizedBox(height: 6),
           Text(
-            signedOut
-                ? 'Open the Profile tab to sign in. Galas friends invite you to show up here.'
-                : (noneAtAll
-                      ? 'When a friend invites you to their gala and you accept, it shows up here.'
-                      : 'Try another filter.'),
+            body,
             textAlign: TextAlign.center,
-            style: TextStyle(color: context.muted, height: 1.4),
+            style: popBody(
+              size: 14.5,
+              height: 1.35,
+              weight: FontWeight.w600,
+              color: context.muted,
+            ),
           ),
         ],
       ),
     ),
   );
 
+  Widget sharedEmptyState(bool signedOut, bool noneAtAll) => emptyCard(
+    title: signedOut
+        ? 'Sign in to see shared galas'
+        : (noneAtAll ? 'Nothing shared with you yet' : 'Nothing here yet'),
+    body: signedOut
+        ? 'Open the Profile tab to sign in. Galas friends invite you to show up here.'
+        : (noneAtAll
+              ? 'When a friend invites you to their gala and you accept, it shows up here.'
+              : 'Try another filter.'),
+  );
+
+  Widget emptyState(bool noGalasAtAll) => emptyCard(
+    title: noGalasAtAll ? 'Your next gala starts here' : 'Nothing here yet',
+    body: noGalasAtAll
+        ? 'Add a date, location, plan and people. We will suggest local shops and eateries nearby.'
+        : 'Try another filter.',
+  );
+
   Widget heroLine(IconData icon, String text) => Padding(
-    padding: const EdgeInsets.only(top: 6),
+    padding: const EdgeInsets.only(top: 8),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, size: 17, color: Colors.white70),
-        const SizedBox(width: 8),
+        Icon(icon, size: 19, color: PopColors.sun),
+        const SizedBox(width: 9),
         Expanded(
           child: Text(
             text,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: Colors.white, fontSize: 14),
+            style: popBody(size: 14.5, color: Colors.white),
           ),
         ),
       ],
@@ -560,103 +666,134 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget hero(Gala? next) {
     final places = next?.places ?? const [];
     final guests = next?.participantIds.length ?? 0;
-    return Container(
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [context.accentDeep, context.accent],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(28),
-        boxShadow: [
-          BoxShadow(
-            color: context.accentDeep.withAlpha(70),
-            blurRadius: 24,
-            offset: const Offset(0, 12),
-          ),
-        ],
-      ),
+    return PopBox(
+      color: context.accent,
+      foreground: Colors.white,
+      radius: 32,
+      depth: 6,
+      border: 3,
       child: Stack(
         children: [
+          // Background doodles.
+          Positioned(
+            right: -38,
+            top: -38,
+            child: Container(
+              width: 150,
+              height: 150,
+              decoration: BoxDecoration(
+                color: Colors.white.withAlpha(30),
+                shape: BoxShape.circle,
+              ),
+            ),
+          ),
+          Positioned(
+            left: -30,
+            bottom: -50,
+            child: Container(
+              width: 120,
+              height: 120,
+              decoration: BoxDecoration(
+                color: Colors.black.withAlpha(24),
+                shape: BoxShape.circle,
+              ),
+            ),
+          ),
+          Positioned(
+            right: 70,
+            top: 16,
+            child: Transform.rotate(
+              angle: 0.4,
+              child: const Icon(
+                Icons.star_rounded,
+                color: PopColors.sun,
+                size: 22,
+              ),
+            ),
+          ),
+          Positioned(
+            right: 22,
+            top: 54,
+            child: Transform.rotate(
+              angle: -0.3,
+              child: Icon(
+                Icons.star_rounded,
+                color: Colors.white.withAlpha(200),
+                size: 14,
+              ),
+            ),
+          ),
           Padding(
             padding: const EdgeInsets.all(22),
-            child: next == null ? heroEmpty() : heroNext(next, places, guests),
+            child: SizedBox(
+              width: double.infinity,
+              child: next == null ? heroEmpty() : heroNext(next, places, guests),
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget heroEmpty() => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
+  Widget heroEmpty() => Stack(
     children: [
-      pill(
-        'MAKE TIME FOR FUN',
-        color: Colors.white,
-        background: Colors.white.withAlpha(38),
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const PopSticker('MAKE TIME FOR FUN', icon: Icons.bolt_rounded),
+          const SizedBox(height: 14),
+          Text(
+            'Plan something\nmemorable.',
+            style: popDisplay(size: 36, color: Colors.white, height: 1.0),
+          ),
+          const SizedBox(height: 10),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 190),
+            child: Text(
+              'Your next great outing starts with one tap.',
+              style: popBody(
+                size: 15,
+                color: Colors.white.withAlpha(235),
+                height: 1.25,
+              ),
+            ),
+          ),
+          const SizedBox(height: 20),
+          PopButton(
+            label: 'Create a gala',
+            icon: Icons.add_rounded,
+            onPressed: () => edit(),
+          ),
+        ],
       ),
-      const SizedBox(height: 14),
-      const Text(
-        'Plan something\nmemorable.',
-        style: TextStyle(
-          color: Colors.white,
-          fontSize: 30,
-          height: 1.05,
-          fontWeight: FontWeight.w900,
-          letterSpacing: -0.6,
-        ),
-      ),
-      const SizedBox(height: 8),
-      const Text(
-        'Your next great outing starts with one tap.',
-        style: TextStyle(color: Colors.white70, fontSize: 14),
-      ),
-      const SizedBox(height: 18),
-      FilledButton.icon(
-        onPressed: edit,
-        icon: const Icon(Icons.add_rounded, size: 19),
-        label: const Text('Create a gala'),
-        style: FilledButton.styleFrom(
-          backgroundColor: Colors.white,
-          foregroundColor: context.accentDeep,
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-        ),
-      ),
+      const Positioned(right: -6, bottom: 2, child: OutyMascot(size: 104)),
     ],
   );
 
-  /// Big "14 days" style badge on the up-next card.
+  /// Big "14 days" sticker on the up-next card.
   Widget heroCountdown(Gala next) {
     final until = daysUntil(next.date);
     final (big, small) = until > 0
         ? ('$until', until == 1 ? 'day to go' : 'days to go')
         : (until == 0 ? ('Today', 'is the day') : ('Now', 'happening'));
-    return Container(
-      constraints: const BoxConstraints(minWidth: 78),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: Colors.white.withAlpha(38),
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            big,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 28,
-              height: 1,
-              fontWeight: FontWeight.w900,
-            ),
+    return Transform.rotate(
+      angle: 0.06,
+      child: PopBox(
+        color: PopColors.sun,
+        radius: 20,
+        depth: 4,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 64),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(big, style: popDisplay(size: 34, height: 1)),
+              const SizedBox(height: 2),
+              Text(small, style: popBody(size: 11.5, weight: FontWeight.w900)),
+            ],
           ),
-          const SizedBox(height: 4),
-          Text(
-            small,
-            style: const TextStyle(color: Colors.white70, fontSize: 11.5),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -665,12 +802,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        pill(
-          'UP NEXT',
-          color: Colors.white,
-          background: Colors.white.withAlpha(38),
-          icon: Icons.schedule,
-        ),
+        const PopSticker('UP NEXT', icon: Icons.schedule_rounded),
         const SizedBox(height: 14),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -680,13 +812,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 next.name,
                 maxLines: 3,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 26,
-                  height: 1.1,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: -0.5,
-                ),
+                style: popDisplay(size: 30, color: Colors.white, height: 1.05),
               ),
             ),
             const SizedBox(width: 12),
@@ -696,148 +822,117 @@ class _HomeScreenState extends State<HomeScreen> {
         const SizedBox(height: 14),
         Container(
           width: double.infinity,
-          padding: const EdgeInsets.fromLTRB(14, 6, 14, 14),
+          padding: const EdgeInsets.fromLTRB(14, 4, 14, 14),
           decoration: BoxDecoration(
-            color: Colors.black.withAlpha(34),
-            borderRadius: BorderRadius.circular(18),
+            color: Colors.black.withAlpha(46),
+            borderRadius: BorderRadius.circular(20),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               heroLine(
-                Icons.calendar_month_outlined,
+                Icons.calendar_month_rounded,
                 shortDateRange(next.date, next.endDate),
               ),
               if (places.isNotEmpty)
                 heroLine(
-                  Icons.location_on_outlined,
+                  Icons.location_on_rounded,
                   places.length == 1
                       ? shortName(places.first.name)
                       : '${shortName(places.first.name)} +${places.length - 1} more',
                 ),
               heroLine(
-                Icons.people_outline,
-                guests == 0
-                    ? 'Just you so far'
-                    : '${guests + 1} participants',
+                Icons.people_alt_rounded,
+                guests == 0 ? 'Just you so far' : '${guests + 1} participants',
               ),
             ],
           ),
         ),
         const SizedBox(height: 16),
-        SizedBox(
-          width: double.infinity,
-          child: FilledButton.icon(
-            onPressed: () => openDetail(next),
-            icon: const Icon(Icons.arrow_forward_rounded, size: 19),
-            label: const Text('View plan'),
-            style: FilledButton.styleFrom(
-              backgroundColor: Colors.white,
-              foregroundColor: context.accentDeep,
-              padding: const EdgeInsets.symmetric(vertical: 13),
+        Row(
+          children: [
+            Expanded(
+              child: PopButton(
+                label: 'View plan',
+                icon: Icons.arrow_forward_rounded,
+                expand: true,
+                onPressed: () => openDetail(next),
+              ),
             ),
-          ),
-        ),
-        const SizedBox(height: 10),
-        SizedBox(
-          width: double.infinity,
-          child: FilledButton.icon(
-            onPressed: () => openGroup(next, 0),
-            icon: const Icon(Icons.forum_rounded, size: 18),
-            label: const Text('Chat & tracker'),
-            style: FilledButton.styleFrom(
-              backgroundColor: Colors.white.withAlpha(46),
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(vertical: 13),
+            const SizedBox(width: 10),
+            Expanded(
+              child: PopButton(
+                label: 'Chat & tracker',
+                icon: Icons.forum_rounded,
+                color: Colors.white,
+                expand: true,
+                onPressed: () => openGroup(next, 0),
+              ),
             ),
-          ),
+          ],
         ),
       ],
     );
   }
 
-  Widget stat(IconData icon, String value, String label) => Expanded(
-    child: Container(
-      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
-      decoration: BoxDecoration(
-        color: context.soft,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, color: context.brandColor, size: 20),
-          const SizedBox(height: 10),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              value,
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
-            ),
+  Widget stat(
+    IconData icon,
+    String value,
+    String label,
+    Color color,
+    double tilt,
+  ) => Expanded(
+    child: Transform.rotate(
+      angle: tilt,
+      child: PopBox(
+        color: color,
+        radius: 24,
+        padding: const EdgeInsets.all(14),
+        child: SizedBox(
+          width: double.infinity,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: PopColors.ink, width: 2),
+                ),
+                child: Icon(icon, size: 21),
+              ),
+              const SizedBox(height: 10),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(value, style: popDisplay(size: 38, height: 1)),
+              ),
+              Text(label, style: popBody(size: 14, weight: FontWeight.w800)),
+            ],
           ),
-          Text(label, style: TextStyle(color: context.muted, fontSize: 12)),
-        ],
-      ),
-    ),
-  );
-
-  Widget emptyState(bool noGalasAtAll) => Card(
-    child: Padding(
-      padding: const EdgeInsets.all(28),
-      child: Column(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: context.soft,
-              shape: BoxShape.circle,
-            ),
-            child: Icon(
-              Icons.celebration_outlined,
-              size: 36,
-              color: context.brandColor,
-            ),
-          ),
-          const SizedBox(height: 14),
-          Text(
-            noGalasAtAll ? 'Your next gala starts here' : 'Nothing here yet',
-            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            noGalasAtAll
-                ? 'Add a date, location, plan and people. We will suggest local shops and eateries nearby.'
-                : 'Try another filter.',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: context.muted, height: 1.4),
-          ),
-        ],
+        ),
       ),
     ),
   );
 
   Widget thumbnail(Gala gala) {
     final bytes = gala.thumbnailBytes;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(14),
-      child: SizedBox(
-        width: 78,
-        height: 104,
+    return Transform.rotate(
+      angle: -0.04,
+      child: Container(
+        width: 80,
+        height: 106,
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          color: Colors.white.withAlpha(190),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: PopColors.ink, width: 2.4),
+        ),
         child: bytes == null
-            ? Container(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [context.accentDeep, context.accent],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                ),
-                child: const Icon(
-                  Icons.celebration_outlined,
-                  color: Colors.white70,
-                  size: 28,
-                ),
+            ? const Center(
+                child: Icon(Icons.celebration_rounded, size: 34),
               )
             : Image.memory(
                 bytes,
@@ -850,6 +945,43 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  /// Same colour for the same gala every time it is drawn.
+  Color toneFor(String id) {
+    var sum = 0;
+    for (final unit in id.codeUnits) {
+      sum += unit;
+    }
+    return PopColors.cardTones[sum % PopColors.cardTones.length];
+  }
+
+  Widget cardInfo(IconData icon, String text) => Padding(
+    padding: const EdgeInsets.only(top: 7),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, size: 18),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            text,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: popBody(size: 13.5, height: 1.2),
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Widget statusSticker(String status) => PopSticker(
+    status,
+    dot: switch (status) {
+      'Upcoming' => const Color(0xFF3DDC84),
+      'Done' => const Color(0xFF9E9E9E),
+      _ => const Color(0xFFFF9F1C),
+    },
+  );
+
   /// One gala card. Pass [shared] for a gala someone else shared with you: it
   /// looks the same, opens the shared view and has no edit/delete menu.
   Widget galaCard(Gala gala, {SharedGala? shared}) {
@@ -857,34 +989,34 @@ class _HomeScreenState extends State<HomeScreen> {
     final me = Cloud.instance.uid;
     return RepaintBoundary(
       child: Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Card(
-        child: InkWell(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: PopBox(
+          color: toneFor(gala.id),
+          radius: 28,
           onTap: () => shared == null ? openDetail(gala) : openShared(shared),
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                thumbnail(gala),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          statusPill(gala.status),
-                          const Spacer(),
-                          if (shared == null)
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              thumbnail(gala),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        statusSticker(gala.status),
+                        const Spacer(),
+                        if (shared == null)
                           SizedBox(
                             width: 32,
                             height: 28,
                             child: PopupMenuButton<String>(
                               padding: EdgeInsets.zero,
-                              icon: Icon(
-                                Icons.more_horiz,
-                                color: context.muted,
+                              icon: const Icon(
+                                Icons.more_horiz_rounded,
+                                color: PopColors.ink,
                               ),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(16),
@@ -897,10 +1029,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 }
                               },
                               itemBuilder: (_) => const [
-                                PopupMenuItem(
-                                  value: 'edit',
-                                  child: Text('Edit'),
-                                ),
+                                PopupMenuItem(value: 'edit', child: Text('Edit')),
                                 PopupMenuItem(
                                   value: 'delete',
                                   child: Text('Delete gala'),
@@ -908,75 +1037,67 @@ class _HomeScreenState extends State<HomeScreen> {
                               ],
                             ),
                           ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      gala.name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: popDisplay(size: 22, height: 1.08),
+                    ),
+                    cardInfo(
+                      Icons.calendar_month_rounded,
+                      '${dateRangeText(gala.date, gala.endDate)} · ${whenLabel(gala.date, gala.endDate)}',
+                    ),
+                    cardInfo(
+                      Icons.location_on_rounded,
+                      places.isEmpty
+                          ? 'Location not set'
+                          : places
+                                .map((item) => shortName(item.name))
+                                .join(' · '),
+                    ),
+                    if (gala.weather.isNotEmpty)
+                      cardInfo(weatherIconFor(gala.weatherCode), gala.weather),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        if (shared == null)
+                          PopSticker(
+                            '${gala.participantIds.length + 1} participant${gala.participantIds.length == 0 ? '' : 's'}',
+                            icon: Icons.people_alt_rounded,
+                          )
+                        else ...[
+                          PopSticker(
+                            '${shared.members.length} member${shared.members.length == 1 ? '' : 's'}',
+                            icon: Icons.people_alt_rounded,
+                          ),
+                          if ((roleLabels[shared.roleOf(me)] ?? '').isNotEmpty)
+                            PopSticker(roleLabels[shared.roleOf(me)]!),
+                          if ((rsvpLabels[shared.rsvpOf(me)] ?? '').isNotEmpty)
+                            PopSticker(rsvpLabels[shared.rsvpOf(me)]!),
                         ],
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        gala.name,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 18,
-                          height: 1.15,
-                        ),
-                      ),
-                      infoRow(
-                        Icons.calendar_month_outlined,
-                        '${dateRangeText(gala.date, gala.endDate)} · ${whenLabel(gala.date, gala.endDate)}',
-                      ),
-                      infoRow(
-                        Icons.location_on_outlined,
-                        places.isEmpty
-                            ? 'Location not set'
-                            : places
-                                  .map((item) => shortName(item.name))
-                                  .join(' · '),
-                      ),
-                      if (gala.weather.isNotEmpty)
-                        infoRow(weatherIconFor(gala.weatherCode), gala.weather),
-                      const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: [
-                          if (shared == null)
-                            pill(
-                              '${gala.participantIds.length + 1} participant${gala.participantIds.length == 0 ? '' : 's'}',
-                              color: context.muted,
-                              icon: Icons.people_outline,
-                            )
-                          else ...[
-                            pill(
-                              '${shared.members.length} member${shared.members.length == 1 ? '' : 's'}',
-                              color: context.muted,
-                              icon: Icons.people_outline,
-                            ),
-                            if ((roleLabels[shared.roleOf(me)] ?? '').isNotEmpty)
-                              pill(roleLabels[shared.roleOf(me)]!),
-                            if ((rsvpLabels[shared.rsvpOf(me)] ?? '').isNotEmpty)
-                              pill(rsvpLabels[shared.rsvpOf(me)]!),
-                          ],
-                          if (gala.tags.isNotEmpty) pill(gala.tags.first),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      SizedBox(
-                        width: double.infinity,
-                        child: FilledButton.tonalIcon(
-                          onPressed: () => openGroup(gala, 0),
-                          icon: const Icon(Icons.forum_rounded, size: 18),
-                          label: const Text('Chat & tracker'),
-                        ),
-                      ),
-                    ],
-                  ),
+                        if (gala.tags.isNotEmpty) PopSticker(gala.tags.first),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    PopButton(
+                      label: 'Chat & tracker',
+                      icon: Icons.forum_rounded,
+                      color: Colors.white,
+                      dense: true,
+                      expand: true,
+                      onPressed: () => openGroup(gala, 0),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
-      ),
       ),
     );
   }
