@@ -408,15 +408,21 @@ class PlanCard extends StatelessWidget {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text(
-              dayText,
-              style: _t(
-                sameMonth ? 28 : 38,
-                weight: FontWeight.w900,
-                color: dayColor,
-                height: 1,
-                display: true,
+            padding: EdgeInsets.fromLTRB(6, sameMonth ? 12 : 8, 6, 0),
+            // A range like 26–28 is smaller and stays on one line.
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                dayText,
+                maxLines: 1,
+                softWrap: false,
+                style: _t(
+                  sameMonth ? 22 : 38,
+                  weight: FontWeight.w900,
+                  color: dayColor,
+                  height: 1,
+                  display: true,
+                ),
               ),
             ),
           ),
