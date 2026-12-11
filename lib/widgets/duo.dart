@@ -8,8 +8,6 @@ import 'package:google_fonts/google_fonts.dart';
 import '../services/sfx.dart';
 import '../theme/app_theme.dart';
 
-/// Clean, flat "game" palette. Every colour has a darker twin that is used for
-/// the solid lip under buttons and cards.
 class Duo {
   static const green = Color(0xFF58CC02);
   static const greenDeep = Color(0xFF58A700);
@@ -22,11 +20,9 @@ class Duo {
   static const red = Color(0xFFFF4B4B);
   static const yellow = Color(0xFFFFC800);
 
-  /// Colours gala thumbnails cycle through.
   static const tones = [green, blue, orange, purple, yellow];
 }
 
-/// A darker shade of [color], used for lips and pressed states.
 Color duoShade(Color color, [double amount = 0.13]) {
   final hsl = HSLColor.fromColor(color);
   return hsl
@@ -34,7 +30,6 @@ Color duoShade(Color color, [double amount = 0.13]) {
       .toColor();
 }
 
-/// Rounded, friendly text. Heavy weights for titles, caps for labels.
 TextStyle duoText({
   double size = 15,
   FontWeight weight = FontWeight.w700,
@@ -49,7 +44,6 @@ TextStyle duoText({
   letterSpacing: letterSpacing,
 );
 
-/// Surface colours that follow light and dark mode.
 class DuoTheme {
   const DuoTheme({
     required this.dark,
@@ -92,9 +86,6 @@ extension DuoContext on BuildContext {
   }
 }
 
-/// The base of every tappable thing: a flat block with a thin border and a
-/// solid lip under it. Pressing pushes it down onto its lip, plays a sound
-/// and a tiny haptic tick.
 class DuoSurface extends StatefulWidget {
   const DuoSurface({
     super.key,
@@ -120,7 +111,6 @@ class DuoSurface extends StatefulWidget {
   final EdgeInsetsGeometry? padding;
   final VoidCallback? onTap;
 
-  /// Sound to play on tap. Null for silent.
   final Sound? sound;
 
   @override
@@ -183,7 +173,6 @@ class _DuoSurfaceState extends State<DuoSurface> {
   }
 }
 
-/// Plain bordered card (tappable when [onTap] is given).
 class DuoCard extends StatelessWidget {
   const DuoCard({
     super.key,
@@ -212,7 +201,6 @@ class DuoCard extends StatelessWidget {
 
 enum DuoButtonKind { primary, secondary, onColor, ghost, danger }
 
-/// Big uppercase button like "START LESSON".
 class DuoButton extends StatelessWidget {
   const DuoButton({
     super.key,
@@ -297,8 +285,6 @@ class DuoButton extends StatelessWidget {
       depth: dense ? 3 : 4,
       sound: sound,
       onTap: onPressed,
-      // Buttons that share a row get less side padding so the label keeps
-      // its full size instead of being scaled down to fit.
       padding: EdgeInsets.symmetric(
         horizontal: expand ? 10 : (dense ? 14 : 22),
         vertical: dense ? 10 : 14,
@@ -315,8 +301,6 @@ class DuoButton extends StatelessWidget {
   }
 }
 
-/// Selectable option (tabs, filters). The chosen one gets the tinted fill and
-/// coloured border, and animates between states.
 class DuoChoice extends StatelessWidget {
   const DuoChoice({
     super.key,
@@ -344,7 +328,9 @@ class DuoChoice extends StatelessWidget {
     final text = Text(
       label,
       maxLines: 1,
-      overflow: TextOverflow.ellipsis,
+      softWrap: false,
+      overflow: TextOverflow.fade,
+      textAlign: TextAlign.center,
       style: duoText(
         size: dense ? 14.5 : 15.5,
         weight: FontWeight.w800,
@@ -367,9 +353,8 @@ class DuoChoice extends StatelessWidget {
         mainAxisSize: dense ? MainAxisSize.min : MainAxisSize.max,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          // Shrinks a long label to fit instead of cutting it off.
           dense
-              ? text
+              ? Flexible(child: text)
               : Flexible(
                   child: FittedBox(fit: BoxFit.scaleDown, child: text),
                 ),
@@ -397,7 +382,6 @@ class DuoChoice extends StatelessWidget {
   }
 }
 
-/// Small tinted pill with bold caps, e.g. UPCOMING.
 class DuoTag extends StatelessWidget {
   const DuoTag(this.text, {super.key, required this.color, this.icon});
   final String text;
@@ -432,7 +416,6 @@ class DuoTag extends StatelessWidget {
   );
 }
 
-/// Round icon in a soft circle, used for stats and empty states.
 class DuoIconBadge extends StatelessWidget {
   const DuoIconBadge({
     super.key,
@@ -456,7 +439,6 @@ class DuoIconBadge extends StatelessWidget {
   );
 }
 
-/// Bare icon button for the top bar. Shrinks a little under the finger.
 class DuoIconButton extends StatefulWidget {
   const DuoIconButton({
     super.key,
@@ -506,7 +488,6 @@ class _DuoIconButtonState extends State<DuoIconButton> {
   }
 }
 
-/// Number that counts up from zero (and between values when it changes).
 class DuoCountUp extends StatelessWidget {
   const DuoCountUp({super.key, required this.value, required this.style});
   final int value;
@@ -521,7 +502,6 @@ class DuoCountUp extends StatelessWidget {
   );
 }
 
-/// Slides up, overshoots a little and fades in. Use [delay] to stagger a list.
 class DuoEntrance extends StatefulWidget {
   const DuoEntrance({
     super.key,
@@ -593,7 +573,6 @@ class _DuoEntranceState extends State<DuoEntrance>
   );
 }
 
-/// Gentle up and down float for illustrations.
 class DuoBob extends StatefulWidget {
   const DuoBob({super.key, required this.child, this.amplitude = 7});
   final Widget child;
@@ -629,8 +608,6 @@ class _DuoBobState extends State<DuoBob> with SingleTickerProviderStateMixin {
   );
 }
 
-/// One bottom tab. Icons keep their own colour; the chosen one sits in a
-/// tinted, outlined square and boings when selected.
 class DuoNavItem {
   const DuoNavItem({
     required this.icon,
@@ -638,14 +615,16 @@ class DuoNavItem {
     required this.label,
     required this.color,
     this.wrap,
+    this.customIcon,
   });
   final IconData icon;
   final IconData selectedIcon;
   final String label;
   final Color color;
 
-  /// Optional wrapper around the icon (for example a notification badge).
   final Widget Function(Widget icon)? wrap;
+
+  final Widget Function(bool selected)? customIcon;
 }
 
 class DuoNavBar extends StatelessWidget {
@@ -742,6 +721,7 @@ class _DuoNavTabState extends State<_DuoNavTab>
       color: item.color,
       size: 28,
     );
+    if (item.customIcon != null) icon = item.customIcon!(widget.selected);
     if (item.wrap != null) icon = item.wrap!(icon);
 
     return Semantics(
@@ -782,7 +762,6 @@ class _DuoNavTabState extends State<_DuoNavTab>
   }
 }
 
-/// Confetti burst over the whole screen. Fire and forget.
 void showDuoConfetti(BuildContext context) {
   final overlay = Overlay.maybeOf(context);
   if (overlay == null || MediaQuery.disableAnimationsOf(context)) return;
@@ -894,11 +873,9 @@ class _ConfettiPainter extends CustomPainter {
   bool shouldRepaint(covariant _ConfettiPainter old) => false;
 }
 
-/// Text style for what the person types into a field.
 TextStyle duoFieldStyle(BuildContext context) =>
     duoText(size: 16, weight: FontWeight.w700, color: context.duo.text);
 
-/// Soft grey field with a thick border that turns accent coloured on focus.
 InputDecoration duoInput(
   BuildContext context, {
   required String label,

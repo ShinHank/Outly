@@ -3,14 +3,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app_theme.dart';
 
-/// A colour the person can pick as the app's accent.
 class AccentOption {
   const AccentOption(this.name, this.color);
   final String name;
   final Color color;
 }
 
-/// Accent colours offered in the theme sheet. The first one is the default.
 const accentOptions = [
   AccentOption('Sky', defaultAccent),
   AccentOption('Forest', brand),
@@ -22,7 +20,6 @@ const accentOptions = [
   AccentOption('Slate', Color(0xFF455A64)),
 ];
 
-/// Everything the person can customise about how the app looks.
 class ThemeSettings {
   const ThemeSettings({
     this.mode = ThemeMode.light,
@@ -33,13 +30,10 @@ class ThemeSettings {
   final ThemeMode mode;
   final Color accent;
 
-  /// Use a true black background in dark mode.
   final bool pureBlack;
 
-  /// Show Abunis, the mascot, on the home, detail and profile screens.
   final bool showMascot;
 
-  /// True when [accent] is not one of the preset colours.
   bool get isCustomAccent => !accentOptions.any(
     (option) => option.color.toARGB32() == accent.toARGB32(),
   );
@@ -68,8 +62,6 @@ class ThemeSettings {
   int get hashCode => Object.hash(mode, pureBlack, showMascot, accent.toARGB32());
 }
 
-/// Holds the chosen theme (mode, accent colour, black background) and
-/// remembers it.
 class ThemeController extends ValueNotifier<ThemeSettings> {
   ThemeController() : super(const ThemeSettings());
 
@@ -93,7 +85,6 @@ class ThemeController extends ValueNotifier<ThemeSettings> {
         showMascot: prefs.getBool(_mascotKey) ?? true,
       );
     } catch (_) {
-      // Fall back to the defaults if storage is unavailable.
     }
   }
 
@@ -129,8 +120,6 @@ class ThemeController extends ValueNotifier<ThemeSettings> {
     } catch (_) {}
   }
 
-  /// Puts the look back to the defaults. Whether the mascot shows is a
-  /// separate choice, so it is left as the person set it.
   Future<void> reset() async {
     value = ThemeSettings(showMascot: value.showMascot);
     try {
@@ -142,5 +131,4 @@ class ThemeController extends ValueNotifier<ThemeSettings> {
   }
 }
 
-/// One shared controller for the whole app.
 final themeController = ThemeController();

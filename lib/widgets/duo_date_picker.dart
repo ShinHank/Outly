@@ -4,8 +4,6 @@ import '../core/format.dart';
 import 'duo.dart';
 import '../theme/app_theme.dart';
 
-/// Full screen date range picker in the Duo style.
-/// Tap once for a single day, then tap a later day to make it a range.
 Future<DateTimeRange?> showDuoDateRange(
   BuildContext context, {
   required DateTimeRange initial,

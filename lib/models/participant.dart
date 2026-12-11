@@ -11,8 +11,6 @@ class Participant {
   final String email;
   final List<DateTime> availableDates;
 
-  /// Outly account id when this person is a friend with the app. Empty for
-  /// someone who was just typed in by name.
   final String uid;
 
   bool get hasApp => uid.isNotEmpty;

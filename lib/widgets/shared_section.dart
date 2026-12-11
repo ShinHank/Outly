@@ -6,9 +6,6 @@ import '../services/cloud.dart';
 import '../services/sfx.dart';
 import 'duo.dart';
 
-/// Pending gala invitations (answer them right here). Galas other people
-/// shared with you are listed in the "Shared with you" tab on the home screen.
-/// Shows nothing when signed out.
 class SharedSection extends StatelessWidget {
   const SharedSection({super.key});
 
@@ -22,8 +19,6 @@ class SharedSection extends StatelessWidget {
       builder: (context, snap) {
         final user = snap.data;
         if (user == null) return const SizedBox.shrink();
-        // Invitations sent to a friend account arrive without email
-        // verification; ones sent by email still need a verified email.
         return _Invitations(key: ValueKey('${user.uid}-${user.emailVerified}'));
       },
     );
@@ -37,10 +32,8 @@ class _Invitations extends StatefulWidget {
 }
 
 class _InvitationsState extends State<_Invitations> {
-  // Created once so rebuilds do not re-subscribe to Firestore.
   late final Stream<List<GroupInvite>> invites = Cloud.instance.myInvites();
 
-  /// [rsvp] is going, deciding or pass.
   Future<void> answer(GroupInvite invite, String rsvp) async {
     final messenger = ScaffoldMessenger.of(context);
     Sfx.instance.play(switch (rsvp) {
@@ -146,7 +139,7 @@ class _InvitationsState extends State<_Invitations> {
                                     Text(
                                       list[i].galaName,
                                       maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
+                                      overflow: TextOverflow.fade,
                                       style: duoText(
                                         size: 18,
                                         weight: FontWeight.w900,
@@ -170,22 +163,18 @@ class _InvitationsState extends State<_Invitations> {
                             ],
                           ),
                           const SizedBox(height: 14),
+                          DuoButton(
+                            label: "I'm going",
+                            icon: Icons.check_rounded,
+                            dense: true,
+                            expand: true,
+                            sound: null,
+                            onPressed: () => answer(list[i], 'going'),
+                          ),
+                          const SizedBox(height: 10),
                           Row(
                             children: [
                               Expanded(
-                                flex: 5,
-                                child: DuoButton(
-                                  label: "I'm going",
-                                  icon: Icons.check_rounded,
-                                  dense: true,
-                                  expand: true,
-                                  sound: null,
-                                  onPressed: () => answer(list[i], 'going'),
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                flex: 4,
                                 child: DuoButton(
                                   label: 'Deciding',
                                   kind: DuoButtonKind.secondary,
@@ -195,24 +184,15 @@ class _InvitationsState extends State<_Invitations> {
                                   onPressed: () => answer(list[i], 'deciding'),
                                 ),
                               ),
-                              const SizedBox(width: 4),
-                              GestureDetector(
-                                behavior: HitTestBehavior.opaque,
-                                onTap: () => answer(list[i], 'pass'),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 12,
-                                  ),
-                                  child: Text(
-                                    'PASS',
-                                    style: duoText(
-                                      size: 13.5,
-                                      weight: FontWeight.w900,
-                                      color: Duo.red,
-                                      letterSpacing: 0.8,
-                                    ),
-                                  ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: DuoButton(
+                                  label: 'Pass',
+                                  kind: DuoButtonKind.danger,
+                                  dense: true,
+                                  expand: true,
+                                  sound: null,
+                                  onPressed: () => answer(list[i], 'pass'),
                                 ),
                               ),
                             ],

@@ -16,8 +16,6 @@ class OutlyApp extends StatefulWidget {
 }
 
 class _OutlyAppState extends State<OutlyApp> {
-  /// False while reminders, sign-in and location sharing start up; the splash
-  /// screen shows until then.
   bool ready = false;
 
   @override
@@ -32,7 +30,6 @@ class _OutlyAppState extends State<OutlyApp> {
       await Cloud.instance.init();
       await LocationSharing.instance.attach();
     } catch (e) {
-      // Open the app anyway; each service copes with not having started.
       debugPrint('[Outly] start-up: $e');
     }
     if (mounted) setState(() => ready = true);

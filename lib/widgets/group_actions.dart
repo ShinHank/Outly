@@ -5,13 +5,10 @@ import '../services/cloud.dart';
 import '../theme/app_theme.dart';
 import 'duo.dart';
 
-/// Two big tiles at the top of a gala: Group chat and Live tracker.
-/// These are the heart of an outing, so they sit above everything else.
 class GroupQuickActions extends StatefulWidget {
   const GroupQuickActions({super.key, required this.galaId, required this.onOpen});
   final String galaId;
 
-  /// 0 opens the chat, 1 opens the tracker.
   final void Function(int tab) onOpen;
 
   @override
@@ -140,7 +137,7 @@ class _Tile extends StatelessWidget {
           Text(
             subtitle,
             maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+            overflow: TextOverflow.fade,
             style: duoText(
               size: 13,
               weight: FontWeight.w700,

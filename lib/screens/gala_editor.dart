@@ -19,10 +19,14 @@ import '../services/api_service.dart';
 import '../services/local_store.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
+import '../widgets/auth_form.dart';
 import '../widgets/duo.dart';
+import '../widgets/duo_sheet.dart';
 import '../widgets/duo_date_picker.dart';
 import '../widgets/nearby_section.dart';
+import '../services/avatar_directory.dart';
 import '../services/people.dart';
+import '../widgets/person_avatar.dart';
 import '../widgets/add_people_sheet.dart';
 import '../widgets/plan_card.dart';
 import 'pin_picker_page.dart';
@@ -45,9 +49,7 @@ class _GalaEditorState extends State<GalaEditor> {
   late final TextEditingController name, location, plan, tagInput;
   late DateTime date;
 
-  /// Last day of a multi-day outing, or null for a single day.
   DateTime? endDate;
-  String status = 'Planning';
   double lat = 0, lon = 0;
   List<LocationSuggestion> suggestions = [];
   final locations = <GalaLocation>[];
@@ -55,12 +57,12 @@ class _GalaEditorState extends State<GalaEditor> {
   final tags = <String>[];
   Timer? suggestionTimer;
   final planBoundaryKey = GlobalKey();
+  final scroll = ScrollController();
   final selected = <String>{};
   late List<Participant> peopleList;
   bool busy = false;
   bool saving = false;
 
-  // Weather for the chosen date at the active location.
   WeatherInfo? weather;
   String weatherText = '';
   int weatherCode = -1;
@@ -75,6 +77,7 @@ class _GalaEditorState extends State<GalaEditor> {
   @override
   void initState() {
     super.initState();
+    AvatarDirectory.instance.start();
     final gala = widget.gala;
     name = TextEditingController(text: gala?.name);
     location = TextEditingController(text: gala?.location);
@@ -82,7 +85,6 @@ class _GalaEditorState extends State<GalaEditor> {
     tagInput = TextEditingController();
     date = gala?.date ?? DateTime.now().add(const Duration(days: 1));
     endDate = gala?.endDate;
-    status = gala?.status ?? 'Planning';
     lat = gala?.latitude ?? 0;
     lon = gala?.longitude ?? 0;
     weatherText = gala?.weather ?? '';
@@ -97,7 +99,6 @@ class _GalaEditorState extends State<GalaEditor> {
       );
     }
     if (locations.isNotEmpty) {
-      // Keep the primary location the gala was saved with.
       final saved = locations.indexWhere(
         (stop) =>
             (stop.latitude - lat).abs() < 0.0001 &&
@@ -123,7 +124,6 @@ class _GalaEditorState extends State<GalaEditor> {
 
   Timer? _previewTimer;
 
-  /// The plan image preview only needs to catch up once typing pauses.
   void refreshPreviewSoon() {
     _previewTimer?.cancel();
     _previewTimer = Timer(const Duration(milliseconds: 300), () {
@@ -134,6 +134,7 @@ class _GalaEditorState extends State<GalaEditor> {
   @override
   void dispose() {
     _previewTimer?.cancel();
+    scroll.dispose();
     name.dispose();
     location.dispose();
     plan.dispose();
@@ -142,8 +143,6 @@ class _GalaEditorState extends State<GalaEditor> {
     super.dispose();
   }
 
-  /// Opens the add-people sheet: pick friends who use Outly, or type a name
-  /// for someone who does not have the app.
   Future<void> addParticipantDirectly() async {
     final picked = await showAddPeopleSheet(context, people: peopleList);
     if (picked == null || picked.isEmpty) return;
@@ -161,12 +160,8 @@ class _GalaEditorState extends State<GalaEditor> {
     });
   }
 
-  /// Deletes someone from your people list entirely (every gala on this phone).
-  /// The gala being edited is updated through the ticked list, so the edit
-  /// screen's own copy is cleaned too.
   final deletedPeople = <String>{};
 
-  /// Asks before a swiped-away person is deleted for good.
   Future<bool> confirmDeletePerson(Participant person) async {
     final ok = await showDialog<bool>(
       context: context,
@@ -192,7 +187,6 @@ class _GalaEditorState extends State<GalaEditor> {
   }
 
   Future<void> deletePerson(Participant person) async {
-    // Leave the list first so the swiped row is gone right away.
     setState(() {
       deletedPeople.add(person.id);
       peopleList.removeWhere((p) => p.id == person.id);
@@ -201,7 +195,6 @@ class _GalaEditorState extends State<GalaEditor> {
     await deleteParticipantEverywhere(LocalStore(), person);
   }
 
-  /// Names of the participants ticked in the participant list, for the plan image.
   List<String> get guestNames => [
     myName,
     for (final person in peopleList)
@@ -209,7 +202,12 @@ class _GalaEditorState extends State<GalaEditor> {
         person.name.trim(),
   ];
 
-  // ----- Date / weather -----
+  List<int?> get guestColors => [
+    AvatarDirectory.instance.mine,
+    for (final person in peopleList)
+      if (selected.contains(person.id) && person.name.trim().isNotEmpty)
+        AvatarDirectory.instance.friend(person.uid),
+  ];
 
   int get dayCount {
     final end = endDate;
@@ -237,8 +235,6 @@ class _GalaEditorState extends State<GalaEditor> {
     setState(() {
       date = picked.start;
       endDate = sameDay(picked.start, picked.end) ? null : picked.end;
-      // Keep each stop on the same day number (Day 1, Day 2...) when the
-      // dates move, and pull stops back in if the outing got shorter.
       for (var i = 0; i < locations.length; i++) {
         final day = stopDay(locations[i], oldStart);
         final newDay = day >= dayCount ? dayCount - 1 : day;
@@ -251,7 +247,6 @@ class _GalaEditorState extends State<GalaEditor> {
     loadWeather();
   }
 
-  /// Sorts the stops by day, then time, and keeps [focus] as the selected one.
   void resort(GalaLocation? focus) {
     final sorted = sortStops(locations, date);
     locations
@@ -263,7 +258,6 @@ class _GalaEditorState extends State<GalaEditor> {
     activeLocation = index < 0 ? 0 : index;
   }
 
-  /// Replaces the stop at [index] and re-sorts, keeping the selection.
   void updateStop(int index, GalaLocation updated) {
     setState(() {
       final focus = index == activeLocation
@@ -313,8 +307,6 @@ class _GalaEditorState extends State<GalaEditor> {
     }
   }
 
-  // ----- Locations -----
-
   Future<void> geocode() async {
     final query = location.text.trim();
     if (query.isEmpty) return;
@@ -342,6 +334,40 @@ class _GalaEditorState extends State<GalaEditor> {
     }
   }
 
+  /// Index of the stop that is *this* place: same spot (within ~3 m) or the
+  /// same name nearby. A loose radius made neighbouring shops look "added".
+  int stopIndexFor(String name, double latitude, double longitude) {
+    final wanted = name.trim().toLowerCase();
+    return locations.indexWhere((item) {
+      final dLat = (item.latitude - latitude).abs();
+      final dLon = (item.longitude - longitude).abs();
+      if (dLat < 0.00003 && dLon < 0.00003) return true;
+      return item.name.trim().toLowerCase() == wanted &&
+          dLat < 0.0005 &&
+          dLon < 0.0005;
+    });
+  }
+
+  /// Runs [change] and offsets the scroll so the nearby list stays put when
+  /// the stops above it grow or shrink.
+  void keepScrollPosition(VoidCallback change) {
+    final position = scroll.hasClients ? scroll.position : null;
+    final offset = position?.pixels ?? 0;
+    final extent = position?.maxScrollExtent ?? 0;
+    change();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !scroll.hasClients) return;
+      final delta = scroll.position.maxScrollExtent - extent;
+      if (delta == 0) return;
+      scroll.jumpTo(
+        (offset + delta).clamp(
+          scroll.position.minScrollExtent,
+          scroll.position.maxScrollExtent,
+        ),
+      );
+    });
+  }
+
   void addLocation(
     String name,
     double latitude,
@@ -352,20 +378,14 @@ class _GalaEditorState extends State<GalaEditor> {
   }) {
     if (latitude == 0 ||
         longitude == 0 ||
-        locations.any(
-          (item) =>
-              item.name == name &&
-              item.latitude == latitude &&
-              item.longitude == longitude,
-        )) {
+        stopIndexFor(name, latitude, longitude) >= 0) {
       return;
     }
     final hadStops = locations.isNotEmpty;
     setState(() {
-      final previous = activeLocation < locations.length
+      final previous = hadStops && activeLocation < locations.length
           ? locations[activeLocation]
           : null;
-      // New stops land on the same day as the selected stop.
       final stop = GalaLocation(
         name: name,
         latitude: latitude,
@@ -375,17 +395,14 @@ class _GalaEditorState extends State<GalaEditor> {
         website: website,
       );
       locations.add(stop);
-      // Nearby suggestions are extra stops: the weather and the nearby
-      // search stay anchored to the selected stop.
-      final anchored = keepAnchor && previous != null;
-      resort(anchored ? previous : stop);
-      if (!anchored) {
-        location.clear();
+      resort(previous ?? stop);
+      if (!keepAnchor) location.clear();
+      if (previous == null) {
         lat = latitude;
         lon = longitude;
       }
     });
-    if (!(keepAnchor && hadStops)) loadWeather();
+    if (!hadStops) loadWeather();
   }
 
   void selectLocation(int index) {
@@ -400,84 +417,73 @@ class _GalaEditorState extends State<GalaEditor> {
   }
 
   void removeLocation(int index) {
+    final wasPrimary = index == activeLocation;
+    final keep = !wasPrimary && activeLocation < locations.length
+        ? locations[activeLocation]
+        : null;
     setState(() {
       locations.removeAt(index);
       if (locations.isEmpty) {
         activeLocation = 0;
         lat = 0;
         lon = 0;
-      } else {
-        activeLocation = activeLocation >= locations.length
-            ? locations.length - 1
-            : activeLocation;
-        final selectedLocation = locations[activeLocation];
-        location.text = selectedLocation.name;
-        lat = selectedLocation.latitude;
-        lon = selectedLocation.longitude;
+        location.clear();
+        return;
       }
+      if (keep != null) {
+        activeLocation = locations.indexWhere((stop) => identical(stop, keep));
+        if (activeLocation < 0) activeLocation = 0;
+      } else {
+        activeLocation = 0;
+      }
+      final primary = locations[activeLocation];
+      location.text = primary.name;
+      lat = primary.latitude;
+      lon = primary.longitude;
     });
-    loadWeather();
+    if (wasPrimary) loadWeather();
   }
 
-  /// Tapping a stop lists what can be done with it, with plain labels.
   Future<void> showStopActions(int index) async {
     final place = locations[index];
     final isPrimary = index == activeLocation;
-    final action = await showModalBottomSheet<String>(
-      context: context,
-      showDragHandle: true,
-      builder: (sheetContext) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  shortName(place.name),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-            ),
-            if (!isPrimary)
-              ListTile(
-                leading: const Icon(Icons.star_outline_rounded),
-                title: const Text('Make primary'),
-                subtitle: const Text('Used for weather and nearby spots'),
-                onTap: () => Navigator.pop(sheetContext, 'primary'),
-              ),
-            ListTile(
-              leading: const Icon(Icons.access_time),
-              title: Text(multiDay ? 'Set time and day' : 'Set time'),
-              onTap: () => Navigator.pop(sheetContext, 'when'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.public_outlined),
-              title: const Text('View website'),
-              onTap: () => Navigator.pop(sheetContext, 'web'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.edit_outlined),
-              title: const Text('Rename'),
-              onTap: () => Navigator.pop(sheetContext, 'rename'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.delete_outline, color: Color(0xFFE05545)),
-              title: const Text(
-                'Remove',
-                style: TextStyle(color: Color(0xFFE05545)),
-              ),
-              onTap: () => Navigator.pop(sheetContext, 'remove'),
-            ),
-          ],
+    final action = await showDuoActionSheet<String>(
+      context,
+      title: shortName(place.name),
+      actions: [
+        if (!isPrimary)
+          const DuoSheetAction(
+            icon: Icons.star_rounded,
+            label: 'Make primary',
+            subtitle: 'Weather & nearby',
+            value: 'primary',
+            color: Duo.yellow,
+          ),
+        DuoSheetAction(
+          icon: Icons.access_time_rounded,
+          label: multiDay ? 'Set time and day' : 'Set time',
+          value: 'when',
+          color: Duo.orange,
         ),
-      ),
+        const DuoSheetAction(
+          icon: Icons.public_rounded,
+          label: 'View on website',
+          value: 'web',
+          color: Duo.purple,
+        ),
+        const DuoSheetAction(
+          icon: Icons.edit_rounded,
+          label: 'Rename',
+          value: 'rename',
+          color: Duo.blue,
+        ),
+        const DuoSheetAction(
+          icon: Icons.delete_rounded,
+          label: 'Remove',
+          value: 'remove',
+          danger: true,
+        ),
+      ],
     );
     if (!mounted || action == null) return;
     switch (action) {
@@ -534,7 +540,6 @@ class _GalaEditorState extends State<GalaEditor> {
     });
   }
 
-  /// One dialog for a stop's time and day.
   Future<void> editWhen(int index) async {
     final old = locations[index];
     var time = parseTime(old.time);
@@ -573,6 +578,13 @@ class _GalaEditorState extends State<GalaEditor> {
                       context: context,
                       initialTime:
                           time ?? const TimeOfDay(hour: 18, minute: 0),
+                      helpText: 'SELECT TIME',
+                      builder: (pickerContext, child) => MediaQuery(
+                        data: MediaQuery.of(pickerContext).copyWith(
+                          alwaysUse24HourFormat: false,
+                        ),
+                        child: child ?? const SizedBox.shrink(),
+                      ),
                     );
                     if (picked != null) setLocal(() => time = picked);
                   },
@@ -635,8 +647,6 @@ class _GalaEditorState extends State<GalaEditor> {
     }
   }
 
-  // ----- Tags -----
-
   bool hasTag(String tag) =>
       tags.any((item) => item.toLowerCase() == tag.toLowerCase());
 
@@ -663,8 +673,6 @@ class _GalaEditorState extends State<GalaEditor> {
       tagInput.clear();
     });
   }
-
-  // ----- Plan image -----
 
   Future<void> exportPlan() async {
     try {
@@ -704,7 +712,7 @@ class _GalaEditorState extends State<GalaEditor> {
     }
   }
 
-  Future<void> save() async {
+  Future<void> save({bool draft = false}) async {
     if (name.text.trim().isEmpty) {
       message('Give your gala a name first.');
       return;
@@ -715,7 +723,6 @@ class _GalaEditorState extends State<GalaEditor> {
       final bytes = await capturePng(planBoundaryKey, width: 320);
       if (bytes != null) thumb = base64Encode(bytes);
     } on Exception {
-      // Keep the previous thumbnail if capturing fails.
     }
     if (!mounted) return;
     var result = Gala(
@@ -727,7 +734,7 @@ class _GalaEditorState extends State<GalaEditor> {
         locations: sortStops(locations, date),
         latitude: lat,
         longitude: lon,
-        status: status,
+        status: draft ? 'Planning' : 'Upcoming',
         plan: plan.text.trim(),
         tags: tags.toList(),
         weather: weatherText,
@@ -736,7 +743,6 @@ class _GalaEditorState extends State<GalaEditor> {
         planColor: planColor,
         planStyle: planStyle,
         participantIds: selected.toList(),
-        // Expenses are carried over, minus anyone deleted in this editor.
         expenses: widget.gala?.expenses ?? const [],
       );
     for (final id in deletedPeople) {
@@ -747,8 +753,6 @@ class _GalaEditorState extends State<GalaEditor> {
 
   void message(String text) =>
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
-
-  // ----- Build -----
 
   @override
   Widget build(BuildContext context) {
@@ -787,7 +791,16 @@ class _GalaEditorState extends State<GalaEditor> {
     );
   }
 
-  Widget personRow(String name, String note, bool on, VoidCallback? onTap) =>
+  Widget personRow(
+    String name,
+    String note,
+    bool on,
+    VoidCallback? onTap, {
+    bool me = false,
+    String uid = '',
+    Color tone = Duo.blue,
+    VoidCallback? onDelete,
+  }) =>
       Padding(
         padding: const EdgeInsets.only(bottom: 8),
         child: DuoCard(
@@ -795,6 +808,8 @@ class _GalaEditorState extends State<GalaEditor> {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           child: Row(
             children: [
+              PersonAvatar(name: name, uid: uid, me: me, radius: 20, tone: tone),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -804,6 +819,12 @@ class _GalaEditorState extends State<GalaEditor> {
                   ],
                 ),
               ),
+              if (onDelete != null)
+                IconButton(
+                  tooltip: 'Delete',
+                  icon: const Icon(Icons.delete_rounded, color: Duo.red),
+                  onPressed: onDelete,
+                ),
               Icon(
                 on ? Icons.check_circle_rounded : Icons.circle_outlined,
                 color: on ? Duo.green : Colors.grey,
@@ -818,6 +839,11 @@ class _GalaEditorState extends State<GalaEditor> {
     appBar: AppBar(
       title: Text(widget.gala == null ? 'New gala' : 'Edit gala'),
       actions: [
+        if (widget.gala == null || widget.gala!.savedStatus == 'Planning')
+          TextButton(
+            onPressed: saving ? null : () => save(draft: true),
+            child: const Text('Save draft'),
+          ),
         Padding(
           padding: const EdgeInsets.only(right: 12),
           child: Center(
@@ -832,11 +858,10 @@ class _GalaEditorState extends State<GalaEditor> {
         ),
       ],
     ),
-    // A plain scroll view (not a lazy ListView) keeps the plan card built
-    // at all times, so it can always be captured for the thumbnail.
     body: SafeArea(
       top: false,
       child: SingleChildScrollView(
+      controller: scroll,
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 40),
       child: Column(
@@ -864,22 +889,6 @@ class _GalaEditorState extends State<GalaEditor> {
                 ),
                 child: Text(dateRangeText(date, endDate)),
               ),
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                for (final item in galaStatuses)
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 3),
-                      child: DuoChoice(
-                        label: item,
-                        selected: status == item,
-                        onTap: () => setState(() => status = item),
-                      ),
-                    ),
-                  ),
-              ],
             ),
           ]),
           section('Type of outing', [
@@ -987,7 +996,7 @@ class _GalaEditorState extends State<GalaEditor> {
                             title: Text(
                               suggestion.name,
                               maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
+                              overflow: TextOverflow.fade,
                             ),
                             onTap: () {
                               addLocation(
@@ -1026,7 +1035,7 @@ class _GalaEditorState extends State<GalaEditor> {
                             child: Text(
                               place.name,
                               maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
+                              overflow: TextOverflow.fade,
                             ),
                           ),
                           if (primary)
@@ -1050,7 +1059,6 @@ class _GalaEditorState extends State<GalaEditor> {
                         ].join(' · '),
                       ),
                       trailing: Icon(Icons.more_horiz, color: context.muted),
-                      // One clear action: tap a stop to choose what to do.
                       onTap: () => showStopActions(index),
                     );
                   }).toList(),
@@ -1072,20 +1080,22 @@ class _GalaEditorState extends State<GalaEditor> {
               api: widget.api,
               places: locations,
               primaryIndex: activeLocation,
-              onAdd: (place) => addLocation(
-                place.name,
-                place.latitude,
-                place.longitude,
-                local: !place.isChain,
-                keepAnchor: true,
-                website: place.website,
+              onAdd: (place) => keepScrollPosition(
+                () => addLocation(
+                  place.name,
+                  place.latitude,
+                  place.longitude,
+                  local: !place.isChain,
+                  keepAnchor: true,
+                  website: place.website,
+                ),
               ),
-              isAdded: (place) => locations.any(
-                (item) =>
-                    item.name == place.name &&
-                    (item.latitude - place.latitude).abs() < 0.0001 &&
-                    (item.longitude - place.longitude).abs() < 0.0001,
-              ),
+              onRemove: (place) {
+                final index = stopIndexFor(place.name, place.latitude, place.longitude);
+                if (index >= 0) keepScrollPosition(() => removeLocation(index));
+              },
+              isAdded: (place) =>
+                  stopIndexFor(place.name, place.latitude, place.longitude) >= 0,
             ),
           ], icon: Icons.storefront_outlined),
           section('Plan', [
@@ -1109,48 +1119,49 @@ class _GalaEditorState extends State<GalaEditor> {
               onPressed: addParticipantDirectly,
             ),
             const SizedBox(height: 10),
-            personRow('$myName (you)', 'Host', true, null),
+            personRow('$myName (you)', 'Host', true, null, me: true),
             for (final person in peopleList)
-              Dismissible(
-                key: ValueKey('person-${person.id}'),
-                direction: DismissDirection.endToStart,
-                background: const SwipeDeleteBackground(),
-                confirmDismiss: (_) => confirmDeletePerson(person),
-                onDismissed: (_) => deletePerson(person),
-                child: personRow(
+              personRow(
                   person.name.isEmpty ? 'Unnamed' : person.name,
-                  person.hasApp
-                      ? 'Friend on Outly'
-                      : (person.email.trim().length > 1
-                            ? person.email
-                            : 'Not on Outly'),
+                  person.hasApp ? 'Friend on Outly' : 'Not on Outly',
                   selected.contains(person.id),
                   () => setState(
                     () => selected.contains(person.id)
                         ? selected.remove(person.id)
                         : selected.add(person.id),
                   ),
+                  uid: person.uid,
+                  tone: Duo.tones[
+                      (peopleList.indexOf(person) + 1) % Duo.tones.length],
+                  onDelete: () async {
+                    if (await confirmDeletePerson(person)) {
+                      await deletePerson(person);
+                    }
+                  },
                 ),
-              ),
           ]),
           section('Plan image', [
             ClipRRect(
               borderRadius: BorderRadius.circular(20),
               child: RepaintBoundary(
                 key: planBoundaryKey,
-                child: PlanCard(
-                  name: name.text,
-                  date: date,
-                  endDate: endDate,
-                  guests: guestNames,
-                  locations: locations,
-                  tags: tags,
-                  plan: plan.text,
-                  weatherText: weatherText,
-                  weatherCode: weatherCode,
-                  background: planColor,
-                  style: planStyle,
-                  status: status,
+                child: ListenableBuilder(
+                  listenable: AvatarDirectory.instance,
+                  builder: (context, _) => PlanCard(
+                    name: name.text,
+                    date: date,
+                    endDate: endDate,
+                    guests: guestNames,
+                    guestColors: guestColors,
+                    locations: locations,
+                    tags: tags,
+                    plan: plan.text,
+                    weatherText: weatherText,
+                    weatherCode: weatherCode,
+                    background: planColor,
+                    style: planStyle,
+                    status: effectiveStatus('Upcoming', endDate ?? date),
+                  ),
                 ),
               ),
             ),
@@ -1220,15 +1231,15 @@ class _GalaEditorState extends State<GalaEditor> {
                           style: const TextStyle(fontWeight: FontWeight.w800),
                         ),
                         Text(
-                          forecast.rainChance == null
+                          forecast.rainText == null
                               ? forecast.range
-                              : '${forecast.range} · ${forecast.rainChance}% rain',
+                              : '${forecast.range} · ${forecast.rainText}',
                         ),
                         if (place.isNotEmpty)
                           Text(
                             'For ${shortName(place)} on ${dateText(date)}',
                             maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                            overflow: TextOverflow.fade,
                             style: TextStyle(color: context.muted, fontSize: 12),
                           ),
                       ],

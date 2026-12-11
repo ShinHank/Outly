@@ -2,7 +2,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import 'gala.dart';
 
-/// Access levels a gala owner can give to people they invite.
 const inviteRoles = ['editor', 'member', 'viewer'];
 
 const roleLabels = {
@@ -18,7 +17,6 @@ const roleHints = {
   'viewer': 'Can see the plan and read the chat only.',
 };
 
-/// How an invited person answers: going, still deciding, or passing.
 const rsvpValues = ['going', 'deciding', 'pass'];
 
 const rsvpLabels = {
@@ -27,20 +25,16 @@ const rsvpLabels = {
   'pass': 'Passed',
 };
 
-/// Friend codes avoid look-alike characters (0/O, 1/I).
 const friendCodeAlphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const friendCodeLength = 6;
 
-/// Uppercases and strips spaces/dashes so "abc-123" matches "ABC123".
 String normalizeFriendCode(String input) =>
     input.toUpperCase().replaceAll(RegExp(r'[^A-Z0-9]'), '');
 
-/// Shows a code as ABC-123.
 String prettyFriendCode(String code) => code.length == friendCodeLength
     ? '${code.substring(0, 3)}-${code.substring(3)}'
     : code;
 
-/// Avatar colours people can pick for their profile.
 const avatarColors = [
   0xFF2E7D32,
   0xFF1565C0,
@@ -67,7 +61,6 @@ class UserProfile {
   final String bio;
   final int colorValue;
 
-  /// Short code other people type to add you as a friend.
   final String friendCode;
 
   factory UserProfile.fromDoc(
@@ -87,7 +80,6 @@ class UserProfile {
   }
 }
 
-/// Someone you added with their friend code.
 class Friend {
   const Friend({
     required this.uid,
@@ -111,8 +103,6 @@ class Friend {
   }
 }
 
-/// A friend request between two accounts. Stored at
-/// `friendRequests/{fromUid}_{toUid}` until the other person answers.
 class FriendRequest {
   const FriendRequest({
     required this.id,
@@ -134,8 +124,6 @@ class FriendRequest {
   final String toName;
   final int toColor;
 
-  /// pending, or declined. A declined request stays so the sender cannot
-  /// keep re-sending it; the sender is never told it was declined.
   final String status;
 
   bool get declined => status == 'declined';
@@ -156,13 +144,10 @@ class FriendRequest {
   }
 }
 
-/// What happened after typing a friend code.
 class FriendRequestOutcome {
   const FriendRequestOutcome({required this.person, required this.nowFriends});
   final Friend person;
 
-  /// True when they had already sent you a request, so it was accepted
-  /// straight away. False when a request was sent and is waiting.
   final bool nowFriends;
 }
 
@@ -179,7 +164,6 @@ class GroupMember {
   final String role;
   final int colorValue;
 
-  /// going, deciding or pass.
   final String rsvp;
 
   bool get isOwner => role == 'owner';
@@ -194,8 +178,6 @@ class GroupMember {
       );
 }
 
-/// A gala that lives in Firestore so a group can see it, chat and share
-/// locations.
 class SharedGala {
   const SharedGala({
     required this.id,
@@ -242,8 +224,6 @@ class SharedGala {
 
   static final _galaCache = Expando<Gala>();
 
-  /// Parsed once per snapshot; rebuilding the home list must not re-parse the
-  /// JSON and re-decode the thumbnail every time.
   Gala toGala() => _galaCache[this] ??= Gala.fromJson(data);
 
   GroupMember? member(String? uid) {
@@ -281,11 +261,9 @@ class GroupInvite {
   final String role;
   final String invitedByName;
 
-  /// Set when the invite was sent to a friend by uid instead of by email.
   final String uid;
   final String inviteeName;
 
-  /// pending, or declined once the person chose Pass.
   final String status;
 
   bool get declined => status == 'declined';
@@ -330,7 +308,6 @@ class ChatMessage {
       senderId: d['senderId'] as String? ?? '',
       senderName: d['senderName'] as String? ?? '',
       text: d['text'] as String? ?? '',
-      // Null while the server timestamp is still pending on this device.
       sentAt: (d['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
     );
   }

@@ -19,8 +19,6 @@ class ApiService {
   static String _short(String body) =>
       body.length > 300 ? body.substring(0, 300) : body;
 
-  /// Runs [body] and prints any failure to the console (Android Studio's Run
-  /// or Debug tab) before passing it on. Filter the console by "[Outly API]".
   Future<T> _guard<T>(String name, Future<T> Function() body) async {
     try {
       return await body();
@@ -71,14 +69,11 @@ class ApiService {
         .toList();
   }
 
-  /// Best-effort place name for a map pin. Returns null if nothing useful.
   Future<String?> reverseGeocode(double lat, double lon) =>
       _guard('reverseGeocode($lat, $lon)', () => _reverseGeocode(lat, lon));
 
   final _cityCache = <String, String>{};
 
-  /// City (or town/municipality) at a point, used to keep web searches to the
-  /// right branch. Cached; returns '' when unknown, never throws.
   Future<String> cityOf(double lat, double lon) async {
     final key = '${lat.toStringAsFixed(2)},${lon.toStringAsFixed(2)}';
     final cached = _cityCache[key];
@@ -142,8 +137,6 @@ class ApiService {
     return short.isEmpty ? null : short;
   }
 
-  /// Named places of one [category] around a point, nearest first, from
-  /// OpenStreetMap via the free Overpass API (no key needed).
   Future<List<NearbyPlace>> nearbyPlaces(
     double lat,
     double lon,
@@ -164,8 +157,6 @@ class ApiService {
     try {
       places = await _overpass(lat, lon, category, radiusMeters);
     } catch (overpassError) {
-      // Overpass is a shared public server and is often slow or blocked, so
-      // fall back to Nominatim, which the location search already uses.
       debugPrint('[Outly API] Overpass failed, trying Nominatim: $overpassError');
       try {
         places = await _nominatimNearby(lat, lon, category, radiusMeters);
@@ -179,7 +170,6 @@ class ApiService {
     final seen = <String>{};
     final unique = <NearbyPlace>[];
     for (final place in places) {
-      // The same shop can be mapped as both a point and a building.
       final key =
           '${place.name.toLowerCase()}|${place.latitude.toStringAsFixed(3)}|${place.longitude.toStringAsFixed(3)}';
       if (seen.add(key)) unique.add(place);
@@ -219,7 +209,6 @@ class ApiService {
     return places;
   }
 
-  /// Fallback: Nominatim "restaurant in this box" style searches.
   Future<List<NearbyPlace>> _nominatimNearby(
     double lat,
     double lon,
@@ -231,7 +220,6 @@ class ApiService {
     final box = '${lon - dLon},${lat + dLat},${lon + dLon},${lat - dLat}';
     final out = <NearbyPlace>[];
     for (var i = 0; i < category.searchTerms.length; i++) {
-      // Nominatim's usage policy allows at most one request per second.
       if (i > 0) await Future<void>.delayed(const Duration(milliseconds: 1100));
       final uri = Uri.https('nominatim.openstreetmap.org', '/search', {
         'q': category.searchTerms[i],
@@ -262,8 +250,6 @@ class ApiService {
     return out;
   }
 
-  /// Daily weather for [date] at the given coordinates, via Open-Meteo.
-  /// No API key. Returns null when the date is too far ahead to forecast.
   Future<WeatherInfo?> fetchWeather(double lat, double lon, DateTime date) =>
       _guard(
         'fetchWeather($lat, $lon, ${ymd(date)})',
@@ -284,9 +270,6 @@ class ApiService {
     final dateKey = ymd(day);
     final Uri uri;
     if (diff >= -91) {
-      // Forecast API covers 92 past days and 16 days ahead. We ask for a
-      // window and pick the right day by its date, so timezone offsets
-      // between the phone and the location don't matter.
       final pastDays = diff < 0 ? -diff + 1 : 1;
       final forecastDays = diff > 0 ? (diff + 2).clamp(1, 16) : 2;
       uri = Uri.https('api.open-meteo.com', '/v1/forecast', {
@@ -304,7 +287,8 @@ class ApiService {
         'longitude': '$lon',
         'start_date': dateKey,
         'end_date': dateKey,
-        'daily': 'weather_code,temperature_2m_max,temperature_2m_min',
+        'daily':
+            'weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum',
         'timezone': 'auto',
       });
     }
@@ -338,6 +322,7 @@ class ApiService {
       max: hi.toDouble(),
       min: lo.toDouble(),
       rainChance: at('precipitation_probability_max')?.round(),
+      rainMm: at('precipitation_sum')?.toDouble(),
     );
   }
 }

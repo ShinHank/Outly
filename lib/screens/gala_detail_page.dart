@@ -24,8 +24,12 @@ import '../services/api_service.dart';
 import '../services/local_store.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
+import '../widgets/auth_form.dart';
 import '../widgets/duo.dart';
+import '../widgets/duo_sheet.dart';
+import '../services/avatar_directory.dart';
 import '../services/people.dart';
+import '../widgets/person_avatar.dart';
 import '../widgets/expense_dialog.dart';
 import '../widgets/group_actions.dart';
 import '../widgets/mascot.dart';
@@ -48,10 +52,8 @@ class GalaDetailPage extends StatefulWidget {
   final ApiService api;
   final Future<bool> Function(Gala) onSave;
 
-  /// True for galas shared with you where you may not change the plan.
   final bool readOnly;
 
-  /// True for a gala someone else hosts, so you are not its host.
   final bool shared;
   @override
   State<GalaDetailPage> createState() => _GalaDetailPageState();
@@ -67,6 +69,7 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
   void initState() {
     super.initState();
     gala = widget.gala;
+    AvatarDirectory.instance.start();
     refreshWeather();
     loadMyName().then((_) {
       if (mounted) setState(() {});
@@ -76,7 +79,6 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
   void message(String text) =>
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
 
-  /// Re-checks the forecast so the page never shows stale weather.
   Future<void> refreshWeather() async {
     final places = gala.places;
     if (places.isEmpty) return;
@@ -98,7 +100,6 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
         await widget.onSave(updated);
       }
     } catch (_) {
-      // Keep showing the saved weather if the lookup fails.
     }
   }
 
@@ -123,7 +124,6 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
     }
   }
 
-  /// [tab] 0 opens the group chat, 1 the live tracker, 2 the people list.
   void openGroup([int tab = 0]) => Navigator.push<void>(
     context,
     MaterialPageRoute(
@@ -141,8 +141,6 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
       if (gala.participantIds.contains(person.id)) person.name,
   ];
 
-  /// Opens the phone's own "new event" screen, pre-filled, so the person only
-  /// taps Save. Nothing is written to a file or shared.
   Future<void> addToCalendar() async {
     try {
       final entry = galaToCalendarEntry(gala, guests: guestNames());
@@ -152,7 +150,6 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
           description: entry.description,
           location: entry.location,
           startDate: entry.start,
-          // The plugin treats an all-day end as the last day shown.
           endDate: entry.end,
           allDay: entry.allDay,
           iosParams: const IOSParams(reminder: Duration(days: 1)),
@@ -203,7 +200,6 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
     }
   }
 
-  /// A titled block with a coloured icon badge, used for every section.
   Widget block(
     String title,
     List<Widget> children, {
@@ -241,8 +237,6 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
   @override
   Widget build(BuildContext context) {
     final invited = [
-      // Shared galas only list their own members, so you are added on your
-      // own galas.
       if (!widget.shared) selfParticipant(),
       ...widget.people.where((person) => gala.participantIds.contains(person.id)),
     ];
@@ -252,7 +246,7 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
         title: Text(
           gala.name,
           maxLines: 1,
-          overflow: TextOverflow.ellipsis,
+          overflow: TextOverflow.fade,
           style: duoText(size: 20, weight: FontWeight.w900),
         ),
         actions: [
@@ -264,7 +258,6 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
             ),
         ],
       ),
-      // A plain scroll view keeps the plan image built so it can be shared.
       body: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 48),
         child: Column(
@@ -294,15 +287,12 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
             block(
               'Expenses',
               expenseWidgets(invited),
-              icon: Icons.payments_rounded,
+              icon: Icons.account_balance_wallet_rounded,
               color: Duo.green,
             ),
             block(
               'Plan image',
               [
-                // The mascot peeks over the card's edge. He is outside the
-                // RepaintBoundary below, so he is never part of the shared or
-                // saved plan image.
                 MascotPeek(
                   tip: galaTip(
                     start: gala.startDay,
@@ -314,22 +304,31 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
                     depth: 4,
                     child: RepaintBoundary(
                       key: planKey,
-                      child: PlanCard(
-                        name: gala.name,
-                        date: gala.date,
-                        endDate: gala.endDate,
-                        guests: [
-                          for (final person in invited)
-                            if (person.name.trim().isNotEmpty) person.name.trim(),
-                        ],
-                        locations: gala.places,
-                        tags: gala.tags,
-                        plan: gala.plan,
-                        weatherText: liveWeather?.summary ?? gala.weather,
-                        weatherCode: liveWeather?.code ?? gala.weatherCode,
-                        background: gala.planColor,
-                        style: gala.planStyle,
-                        status: gala.status,
+                      child: ListenableBuilder(
+                        listenable: AvatarDirectory.instance,
+                        builder: (context, _) => PlanCard(
+                          name: gala.name,
+                          date: gala.date,
+                          endDate: gala.endDate,
+                          guests: [
+                            for (final person in invited)
+                              if (person.name.trim().isNotEmpty)
+                                person.name.trim(),
+                          ],
+                          guestColors: [
+                            for (final person in invited)
+                              if (person.name.trim().isNotEmpty)
+                                AvatarDirectory.instance.of(person),
+                          ],
+                          locations: gala.places,
+                          tags: gala.tags,
+                          plan: gala.plan,
+                          weatherText: liveWeather?.summary ?? gala.weather,
+                          weatherCode: liveWeather?.code ?? gala.weatherCode,
+                          background: gala.planColor,
+                          style: gala.planStyle,
+                          status: gala.status,
+                        ),
                       ),
                     ),
                   ),
@@ -382,45 +381,24 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
     );
   }
 
-  /// The plan text, set in a note card with a coloured edge.
   Widget planNote() => DuoCard(
-    padding: const EdgeInsets.fromLTRB(16, 16, 18, 16),
-    child: IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Container(
-            width: 5,
-            decoration: BoxDecoration(
-              color: Duo.orange,
-              borderRadius: BorderRadius.circular(3),
-            ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Text(
-              gala.plan.trim(),
-              style: duoText(
-                size: 16,
-                weight: FontWeight.w600,
-                color: context.duo.text,
-                height: 1.5,
-              ),
-            ),
-          ),
-        ],
+    padding: const EdgeInsets.all(18),
+    child: Text(
+      gala.plan.trim(),
+      style: duoText(
+        size: 16,
+        weight: FontWeight.w600,
+        color: context.duo.text,
+        height: 1.5,
       ),
     ),
   );
 
-  /// Changes the plan image background and refreshes the saved thumbnail so
-  /// the card on the home screen matches.
   Future<void> changePlanColor(int value) async {
     if (value == gala.planColor) return;
     await changeLook(gala.copyWith(planColor: value));
   }
 
-  /// Changes the plan image design and refreshes the saved thumbnail.
   Future<void> changePlanStyle(int value) async {
     if (value == gala.planStyle) return;
     await changeLook(gala.copyWith(planStyle: value));
@@ -430,14 +408,12 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
     setState(() => gala = next);
     var updated = next;
     try {
-      // Wait a frame so the card is redrawn in the new design first.
       await WidgetsBinding.instance.endOfFrame;
       final bytes = await capturePng(planKey, width: 320);
       if (bytes != null) {
         updated = next.copyWith(thumbnail: base64Encode(bytes));
       }
     } on Exception {
-      // Keep the old thumbnail if capturing fails.
     }
     if (!mounted) return;
     setState(() => gala = updated);
@@ -449,7 +425,6 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
     await widget.onSave(updated);
   }
 
-  /// Reorders the untimed stops with A* so the trip covers the least distance.
   Future<void> optimizeRoute() async {
     final plan = optimizeStops(gala.places, gala.date);
     if (!plan.improved) {
@@ -462,15 +437,12 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
   }
 
   String nameOf(String id) {
-    // Older galas may still reference the host.
     if (id == hostId) return myName;
     for (final person in widget.people) {
       if (person.id == id) return person.name.isEmpty ? 'Unnamed' : person.name;
     }
     return 'Someone';
   }
-
-  // ----- Expenses -----
 
   Future<void> editExpense(
     List<Participant> invited, [
@@ -658,7 +630,7 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
                     Text(
                       e.title,
                       maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                      overflow: TextOverflow.fade,
                       style: duoText(
                         size: 16,
                         weight: FontWeight.w800,
@@ -667,9 +639,9 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'Paid by ${nameOf(e.paidBy)} · split $ways way${ways == 1 ? '' : 's'}',
+                      '${nameOf(e.paidBy)} paid · ÷ $ways',
                       maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                      overflow: TextOverflow.fade,
                       style: duoText(
                         size: 13,
                         weight: FontWeight.w600,
@@ -875,6 +847,99 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
     ),
   );
 
+  Widget heroStops(List<GalaLocation> places) {
+    const shown = 3;
+    final visible = places.take(shown).toList();
+    final extra = places.length - visible.length;
+    final white = Colors.white;
+    Widget badge(String label) => Container(
+      width: 22,
+      height: 22,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: white.withValues(alpha: 0.22),
+        shape: BoxShape.circle,
+      ),
+      child: Text(
+        label,
+        style: duoText(size: 12, weight: FontWeight.w900, color: white),
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(top: 9),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            Icons.location_on_rounded,
+            size: 20,
+            color: white.withValues(alpha: 0.92),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (places.length > shown)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Text(
+                      '${places.length} stops',
+                      style: duoText(
+                        size: 15.5,
+                        weight: FontWeight.w900,
+                        color: white,
+                      ),
+                    ),
+                  ),
+                for (var i = 0; i < visible.length; i++)
+                  Padding(
+                    padding: EdgeInsets.only(top: i == 0 ? 0 : 6),
+                    child: Row(
+                      children: [
+                        badge('${i + 1}'),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            shortName(visible[i].name),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: duoText(
+                              size: 15,
+                              weight: FontWeight.w800,
+                              color: white,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                if (extra > 0)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Row(
+                      children: [
+                        badge('+'),
+                        const SizedBox(width: 10),
+                        Text(
+                          '$extra more · see Locations below',
+                          style: duoText(
+                            size: 14,
+                            weight: FontWeight.w700,
+                            color: white.withValues(alpha: 0.9),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget headerCard() {
     final accent = context.accent;
     final weatherText = liveWeather?.summary ?? gala.weather;
@@ -970,11 +1035,7 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
                         ? '${longDateRange(gala.date, gala.endDate)} · ${gala.dayCount} days'
                         : longDate(gala.date),
                   ),
-                  if (places.isNotEmpty)
-                    heroLine(
-                      Icons.location_on_rounded,
-                      places.map((p) => shortName(p.name)).join(' · '),
-                    ),
+                  if (places.isNotEmpty) heroStops(places),
                   if (weatherText.isNotEmpty) ...[
                     const SizedBox(height: 14),
                     heroChip(
@@ -1031,44 +1092,25 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
     );
   }
 
-  /// Tapping a stop lists what can be done with it, with plain labels.
   Future<void> showStopActions(int i, List<LatLng> points) async {
     final place = gala.places[i];
-    final action = await showModalBottomSheet<String>(
-      context: context,
-      showDragHandle: true,
-      builder: (sheetContext) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  shortName(place.name),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-            ),
-            ListTile(
-              leading: const Icon(Icons.map_outlined),
-              title: const Text('Show on map'),
-              onTap: () => Navigator.pop(sheetContext, 'map'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.public_outlined),
-              title: const Text('View website'),
-              onTap: () => Navigator.pop(sheetContext, 'web'),
-            ),
-          ],
+    final action = await showDuoActionSheet<String>(
+      context,
+      title: shortName(place.name),
+      actions: const [
+        DuoSheetAction(
+          icon: Icons.map_rounded,
+          label: 'Show on map',
+          value: 'map',
+          color: Duo.blue,
         ),
-      ),
+        DuoSheetAction(
+          icon: Icons.public_rounded,
+          label: 'View on website',
+          value: 'web',
+          color: Duo.purple,
+        ),
+      ],
     );
     if (!mounted || action == null) return;
     if (action == 'map') {
@@ -1211,7 +1253,6 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
     ];
   }
 
-  /// The stops as a timeline: numbered badges on a rail, time above the name.
   Widget stopTimeline(List<GalaLocation> places, List<LatLng> points) {
     final rows = <Widget>[];
     for (var i = 0; i < places.length; i++) {
@@ -1251,7 +1292,6 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
     final short = shortName(place.name);
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      // One clear action: tap a stop to choose what to do with it.
       onTap: () => showStopActions(i, points),
       child: IntrinsicHeight(
         child: Row(
@@ -1358,7 +1398,6 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
     );
   }
 
-  /// Takes someone off this gala's guest list. They stay in "Your people".
   Future<void> removeParticipant(Participant person) async {
     final paid = expensesPaidBy([gala], person.id);
     final ok = await showDialog<bool>(
@@ -1398,7 +1437,7 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
         ? 'You'
         : person.hasApp
         ? 'Friend on Outly'
-        : (person.email.isEmpty ? 'Not on Outly' : person.email);
+        : 'Not on Outly';
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
@@ -1408,22 +1447,12 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
       ),
       child: Row(
         children: [
-          Container(
-            width: 46,
-            height: 46,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: tone.withValues(alpha: 0.2),
-              shape: BoxShape.circle,
-            ),
-            child: Text(
-              person.name.isEmpty ? '?' : person.name[0].toUpperCase(),
-              style: duoText(
-                size: 19,
-                weight: FontWeight.w900,
-                color: duoShade(tone, 0.18),
-              ),
-            ),
+          PersonAvatar(
+            name: person.name,
+            uid: person.uid,
+            me: isHost,
+            radius: 23,
+            tone: tone,
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -1433,7 +1462,7 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
                 Text(
                   person.name.isEmpty ? 'Unnamed' : person.name,
                   maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                  overflow: TextOverflow.fade,
                   style: duoText(
                     size: 16.5,
                     weight: FontWeight.w800,
@@ -1444,7 +1473,7 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
                 Text(
                   sub,
                   maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                  overflow: TextOverflow.fade,
                   style: duoText(
                     size: 13,
                     weight: FontWeight.w600,
@@ -1481,13 +1510,6 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
           ],
         ),
       ),
-      if (invited.length < 2 && !widget.shared)
-        const Padding(
-          padding: EdgeInsets.only(top: 12),
-          child: HintText(
-            'Just you so far. Tap the pencil to add friends or type a name.',
-          ),
-        ),
     ];
   }
 }

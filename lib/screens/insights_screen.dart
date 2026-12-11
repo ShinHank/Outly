@@ -7,11 +7,6 @@ import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 import '../widgets/duo.dart';
 
-/// Tourism recovery insights for SDG 8 (decent work and economic growth).
-///
-/// Everything shown here comes from assets/insights.json, which is written by
-/// the Data Science analysis (analysis/outly_eda.py). Nothing is hard-coded,
-/// so running the analysis again and replacing the JSON updates the screen.
 class InsightsScreen extends StatefulWidget {
   const InsightsScreen({super.key});
 
@@ -30,7 +25,6 @@ class _InsightsScreenState extends State<InsightsScreen> {
         return decoded;
       }
     } catch (_) {
-      // Fall through to the empty state.
     }
     return null;
   }
@@ -367,7 +361,6 @@ class _InsightsScreenState extends State<InsightsScreen> {
     );
   }
 
-  /// Top card: accent surface with an SDG 8 badge, like the home screen hero.
   Widget hero(BuildContext context, String title) {
     final accent = context.accent;
     return DuoSurface(
@@ -466,7 +459,6 @@ class _InsightsScreenState extends State<InsightsScreen> {
     );
   }
 
-  /// A titled block with a coloured icon badge.
   Widget block(
     BuildContext context,
     String title,
@@ -501,7 +493,6 @@ class _InsightsScreenState extends State<InsightsScreen> {
     ),
   );
 
-  /// Chunky rounded progress track.
   Widget progressBar(
     BuildContext context,
     double fraction,
@@ -543,7 +534,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
             child: Text(
               label,
               maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+              overflow: TextOverflow.fade,
               style: duoText(
                 size: 14.5,
                 weight: highlight ? FontWeight.w900 : FontWeight.w700,

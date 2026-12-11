@@ -3,21 +3,6 @@ import 'format.dart';
 import 'geo.dart';
 import 'schedule.dart';
 
-/// A* route optimization (AI subject).
-///
-/// Finds the visiting order with the shortest total travel distance.
-/// Point 0 is the fixed start, and the path is open (no return to the start).
-///
-///   state : which stops are visited + the current stop
-///   cost  : distance travelled so far (km, haversine from geo.dart)
-///   goal  : every stop visited
-///   h     : weight of the minimum spanning tree over {current} + unvisited.
-///           Any path through those points is a spanning tree, so this never
-///           overestimates (admissible) and is consistent, so the first goal
-///           A* pops is the optimal route.
-
-/// Exact search is n * 2^n states. Past this many points we fall back to the
-/// nearest-neighbor order instead.
 const maxExactStops = 10;
 
 class RoutePoint {
@@ -34,14 +19,11 @@ class RouteResult {
     required this.exact,
   });
 
-  /// Indexes into the input points, starting with 0.
   final List<int> order;
   final double distanceKm;
 
-  /// States A* took off the queue. Used to compare against uniform cost search.
   final int expanded;
 
-  /// False when the input was too big and nearest-neighbor was used.
   final bool exact;
 }
 
@@ -61,11 +43,9 @@ double _pathKm(List<List<double>> d, List<int> order) {
   return total;
 }
 
-/// Total distance of visiting [points] in the given [order].
 double routeDistanceKm(List<RoutePoint> points, List<int> order) =>
     _pathKm(_distances(points), order);
 
-/// Greedy baseline: always go to the closest unvisited point.
 List<int> nearestNeighborOrder(List<RoutePoint> points) {
   if (points.isEmpty) return const [];
   final d = _distances(points);
@@ -83,7 +63,6 @@ List<int> nearestNeighborOrder(List<RoutePoint> points) {
   return order;
 }
 
-/// Prim's minimum spanning tree weight over the given node indexes.
 double _mstKm(List<int> nodes, List<List<double>> d) {
   final k = nodes.length;
   if (k < 2) return 0;
@@ -116,7 +95,6 @@ class _Node {
   final int last;
 }
 
-/// Minimal binary min-heap ordered by [_Node.f].
 class _Heap {
   final _items = <_Node>[];
   bool get isNotEmpty => _items.isNotEmpty;
@@ -157,10 +135,6 @@ class _Heap {
   }
 }
 
-/// Shortest order through [points], keeping point 0 first.
-///
-/// Set [useHeuristic] to false to run uniform cost search (h = 0) instead,
-/// which is the comparison baseline for the research presentation.
 RouteResult planRoute(List<RoutePoint> points, {bool useHeuristic = true}) {
   final n = points.length;
   if (n <= 1) {
@@ -202,7 +176,7 @@ RouteResult planRoute(List<RoutePoint> points, {bool useHeuristic = true}) {
   while (heap.isNotEmpty) {
     final node = heap.removeFirst();
     final key = keyOf(node.mask, node.last);
-    if (node.g > (best[key] ?? double.infinity) + 1e-12) continue; // stale
+    if (node.g > (best[key] ?? double.infinity) + 1e-12) continue;
     expanded++;
     if (node.mask == full) {
       final order = <int>[];
@@ -233,7 +207,6 @@ RouteResult planRoute(List<RoutePoint> points, {bool useHeuristic = true}) {
   throw StateError('No route found');
 }
 
-/// Result of optimizing an outing's stops.
 class RoutePlan {
   const RoutePlan({
     required this.stops,
@@ -241,14 +214,12 @@ class RoutePlan {
     required this.afterKm,
   });
 
-  /// The same stops in the new order. Save these as the gala's `locations`.
   final List<GalaLocation> stops;
   final double beforeKm;
   final double afterKm;
 
   double get savedKm => beforeKm - afterKm;
 
-  /// True when the new order is meaningfully shorter (more than 50 m).
   bool get improved => savedKm > 0.05;
 }
 
@@ -265,12 +236,6 @@ double _stopsKm(List<GalaLocation> stops) {
   return total;
 }
 
-/// Reorders the stops of each day to cut travel distance.
-///
-/// Stops with a time keep their time order, because the app always shows
-/// timed stops first. Only stops without a time can move. Within a day they
-/// are reordered starting from the last timed stop (or from the first stop
-/// when the day has no timed stops, so it stays the starting point).
 RoutePlan optimizeStops(List<GalaLocation> stops, DateTime start) {
   final sorted = sortStops(stops, start);
   final days = <int, List<GalaLocation>>{};

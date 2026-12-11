@@ -1,8 +1,3 @@
-// PLACEHOLDER. Run `flutterfire configure` in the project root and let it
-// overwrite this file with the real values for your Firebase project.
-//
-// Until then the app starts normally but cloud features (profile, groups,
-// chat, location sharing) show a "Firebase is not set up" message.
 import 'package:firebase_core/firebase_core.dart' show FirebaseOptions;
 
 class DefaultFirebaseOptions {

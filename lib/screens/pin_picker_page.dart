@@ -7,7 +7,6 @@ import '../models/location.dart';
 import '../services/api_service.dart';
 import '../theme/app_theme.dart';
 
-/// Full-screen map for dropping and naming a pin.
 class PinPickerPage extends StatefulWidget {
   const PinPickerPage({super.key, required this.existing, required this.api});
   final List<GalaLocation> existing;
@@ -31,7 +30,6 @@ class _PinPickerPageState extends State<PinPickerPage> {
 
   Future<void> placePin(LatLng point) async {
     final id = ++lookupId;
-    // Clear the name only if the user hasn't typed their own.
     if (nameController.text.trim().isEmpty ||
         nameController.text == autoName) {
       nameController.clear();
@@ -52,7 +50,6 @@ class _PinPickerPageState extends State<PinPickerPage> {
         nameController.text = suggested;
       }
     } catch (_) {
-      // The name is optional help; the user can type their own.
     }
     if (mounted && id == lookupId) setState(() => looking = false);
   }

@@ -8,15 +8,10 @@ import 'duo.dart';
 
 const _lightAsset = 'assets/mascot/outly.png';
 
-/// Same picture with a thin light outline, so the black body still reads on
-/// dark cards.
 const _darkAsset = 'assets/mascot/outly_dark.png';
 
-/// Width divided by height of the mascot pictures.
 const _aspect = 376 / 592;
 
-/// Shows [on] while "Show mascot" is switched on in the theme sheet, and
-/// [off] (nothing by default) when it is switched off. Rebuilds on change.
 class MascotGate extends StatelessWidget {
   const MascotGate({super.key, required this.on, this.off});
   final WidgetBuilder on;
@@ -33,9 +28,6 @@ class MascotGate extends StatelessWidget {
 
 enum MascotMotion { still, bob, jump }
 
-/// Abunis, the Anubis cat. Bobs slowly by default, or hops for celebrations.
-/// Stands still when the phone asks for reduced motion, and disappears while
-/// the keyboard is open so he never gets in the way of typing.
 class Mascot extends StatefulWidget {
   const Mascot({
     super.key,
@@ -113,7 +105,6 @@ class _MascotState extends State<Mascot> with SingleTickerProviderStateMixin {
 
 enum BubbleTail { down, right }
 
-/// A short speech bubble. Keep the text to one or two short lines.
 class MascotBubble extends StatelessWidget {
   const MascotBubble(
     this.text, {
@@ -125,7 +116,6 @@ class MascotBubble extends StatelessWidget {
   final String text;
   final BubbleTail tail;
 
-  /// For a [BubbleTail.down] tail: distance from the bubble's left edge.
   final double tailInset;
   final double maxWidth;
 
@@ -164,7 +154,7 @@ class MascotBubble extends StatelessWidget {
             child: Text(
               text,
               maxLines: 3,
-              overflow: TextOverflow.ellipsis,
+              overflow: TextOverflow.fade,
               style: duoText(
                 size: 13,
                 weight: FontWeight.w800,
@@ -188,8 +178,6 @@ class MascotBubble extends StatelessWidget {
   }
 }
 
-/// Home, empty state: waves next to a "Where to?" bubble. Shows [fallback]
-/// (the plain icon) when the mascot is switched off.
 class MascotEmptyState extends StatelessWidget {
   const MascotEmptyState({
     super.key,
@@ -226,18 +214,13 @@ class MascotEmptyState extends StatelessWidget {
   );
 }
 
-/// Gala detail: peeks out from behind the top edge of [child] and says [tip].
-/// Sits outside anything that is captured as an image, so he never ends up in
-/// a shared plan. Without a [tip] (or with the mascot off) it is just [child].
 class MascotPeek extends StatelessWidget {
   const MascotPeek({super.key, required this.child, required this.tip});
   final Widget child;
   final String? tip;
 
-  /// How much of the room above the card he and his bubble use.
   static const _room = 58.0;
 
-  /// His full height; the bottom part hides behind the card.
   static const _height = 84.0;
 
   @override
@@ -249,7 +232,6 @@ class MascotPeek extends StatelessWidget {
       on: (_) => Stack(
         clipBehavior: Clip.none,
         children: [
-          // Drawn first, so the card covers his lower half.
           Positioned(
             top: 0,
             right: 32,
@@ -272,8 +254,6 @@ class MascotPeek extends StatelessWidget {
   }
 }
 
-/// Profile: stands on the top edge of the stats row, on the right, while
-/// [label] stays on the left. Without the mascot it is just [label].
 class MascotPerch extends StatelessWidget {
   const MascotPerch({super.key, required this.label});
   final Widget label;
@@ -294,8 +274,6 @@ class MascotPerch extends StatelessWidget {
   );
 }
 
-/// Splash and loading: the mascot bobs in the middle of the accent colour.
-/// Shows the usual spinner when the mascot is switched off.
 class OutlySplash extends StatelessWidget {
   const OutlySplash({super.key, this.message = 'Finding your plans…'});
   final String message;
@@ -352,9 +330,6 @@ class OutlySplash extends StatelessWidget {
   );
 }
 
-/// Save celebration: a "saved" card with the mascot hopping above it and
-/// confetti on top. Does nothing (and returns) when the mascot is off, so the
-/// caller keeps its plain confetti.
 Future<void> showMascotCelebration(
   BuildContext context, {
   required String title,
@@ -365,7 +340,6 @@ Future<void> showMascotCelebration(
     context: context,
     builder: (dialogContext) => _Celebration(title: title, subtitle: subtitle),
   );
-  // After the dialog is up, so the confetti lands on top of it.
   WidgetsBinding.instance.addPostFrameCallback((_) {
     if (context.mounted) showDuoConfetti(context);
   });
@@ -428,7 +402,6 @@ class _Celebration extends StatelessWidget {
                     ],
                   ),
                 ),
-                // Drawn last so his feet stand on the card's top edge.
                 const Positioned(
                   top: -92,
                   child: Mascot(height: 118, motion: MascotMotion.jump),

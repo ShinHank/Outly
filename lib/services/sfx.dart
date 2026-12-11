@@ -4,25 +4,19 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// The short sound effects the app can play (files in assets/sounds/).
 enum Sound { tap, select, success, remove, pop }
 
-/// Plays tiny UI sounds, Duolingo style. Every sound is preloaded in a small
-/// pool so it fires instantly and can overlap with itself. If anything about
-/// audio fails, the app just stays silent instead of crashing.
 class Sfx {
   Sfx._();
   static final Sfx instance = Sfx._();
 
   static const _prefKey = 'sfx_enabled';
 
-  /// Sound on/off. Listen to this to update a speaker icon.
   final ValueNotifier<bool> enabled = ValueNotifier<bool>(true);
 
   final Map<Sound, AudioPool> _pools = {};
   Future<void>? _starting;
 
-  /// Safe to call many times; only the first call does the work.
   Future<void> init() => _starting ??= _load();
 
   Future<void> _load() async {

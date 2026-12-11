@@ -5,18 +5,11 @@ import '../models/participant.dart';
 import 'cloud.dart';
 import 'local_store.dart';
 
-/// How many expenses [person] paid for across [galas]. Used to warn before
-/// deleting someone.
 int expensesPaidBy(List<Gala> galas, String personId) => galas.fold<int>(
   0,
   (sum, gala) => sum + gala.expenses.where((e) => e.paidBy == personId).length,
 );
 
-/// Takes [personId] out of one gala: the guest list and every expense.
-///
-/// An expense they paid is shown as paid by the host, and an expense that
-/// was split only with them is dropped, so no balance points at someone who
-/// is no longer there.
 Gala withoutParticipant(Gala gala, String personId) {
   final expenses = <Expense>[];
   for (final e in gala.expenses) {
@@ -38,9 +31,6 @@ Gala withoutParticipant(Gala gala, String personId) {
   );
 }
 
-/// Deletes a person from "Your people" and from every gala on this phone.
-/// With [unfriend] a friend with the app is also removed from the friends
-/// list. Returns the updated galas so callers can keep their own copy.
 Future<List<Gala>> deleteParticipantEverywhere(
   LocalStore store,
   Participant person, {
@@ -70,8 +60,6 @@ Future<List<Gala>> deleteParticipantEverywhere(
   return galas;
 }
 
-/// Finds (or creates) the local person that stands for [friend], so a friend
-/// can be ticked into a gala like anyone else.
 Participant participantForFriend(List<Participant> people, String uid, String name) {
   for (final p in people) {
     if (p.uid == uid) return p;
@@ -79,7 +67,6 @@ Participant participantForFriend(List<Participant> people, String uid, String na
   return Participant(name: name, email: '', uid: uid);
 }
 
-/// Your own name as shown in participant lists. Filled in by [loadMyName].
 String myName = 'You';
 
 Future<void> loadMyName() async {
@@ -91,7 +78,5 @@ Future<void> loadMyName() async {
   } catch (_) {}
 }
 
-/// You, as a participant of every gala you host. Never stored in the people
-/// list; it uses [hostId] so expenses can be paid by and split with you.
 Participant selfParticipant() =>
     Participant(id: hostId, name: myName, email: '');

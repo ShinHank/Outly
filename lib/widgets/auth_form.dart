@@ -1,14 +1,15 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../models/avatar.dart';
+import '../models/cloud_models.dart';
 import '../services/cloud.dart';
+import '../services/people.dart';
 import '../theme/app_theme.dart';
 import '../services/sfx.dart';
 import 'common.dart';
 import 'duo.dart';
 
-/// Email and password sign-in / sign-up. Used on the Profile tab and inside
-/// the group page when someone is not signed in yet.
 class AuthForm extends StatefulWidget {
   const AuthForm({super.key});
   @override
@@ -71,7 +72,11 @@ class _AuthFormState extends State<AuthForm> {
     try {
       await Cloud.instance.signInWithGoogle();
     } catch (e) {
-      if (mounted) setState(() => error = Cloud.friendlyAuthError(e));
+      debugPrint('[Outly] google sign-in failed: $e');
+      final code = e is FirebaseAuthException ? ' (${e.code})' : '';
+      if (mounted) {
+        setState(() => error = '${Cloud.friendlyAuthError(e)}$code');
+      }
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -245,8 +250,6 @@ class _AuthFormState extends State<AuthForm> {
   }
 }
 
-/// Round avatar: the person's chosen picture, or their initial on their
-/// chosen colour.
 class Avatar extends StatelessWidget {
   const Avatar({
     super.key,
@@ -275,6 +278,32 @@ class Avatar extends StatelessWidget {
                 fontSize: radius * 0.85,
               ),
             ),
+    );
+  }
+}
+
+class MeAvatar extends StatelessWidget {
+  const MeAvatar({super.key, this.radius = 20});
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    final cloud = Cloud.instance;
+    if (!cloud.ready || cloud.user == null) {
+      return Avatar(name: myName, colorValue: avatarColors.first, radius: radius);
+    }
+    return StreamBuilder<UserProfile?>(
+      stream: cloud.profileStream(),
+      builder: (context, snap) {
+        final profile = snap.data;
+        return Avatar(
+          name: profile != null && profile.displayName.trim().isNotEmpty
+              ? profile.displayName
+              : myName,
+          colorValue: profile?.colorValue ?? avatarColors.first,
+          radius: radius,
+        );
+      },
     );
   }
 }

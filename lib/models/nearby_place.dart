@@ -3,8 +3,6 @@ import 'package:flutter/material.dart';
 import '../core/format.dart';
 import '../core/geo.dart' as geo;
 
-/// What kind of place to look for around the first stop. Each category is a
-/// set of OpenStreetMap tag filters, written in Overpass QL.
 enum PlaceCategory {
   pasalubong('Pasalubong', Icons.card_giftcard_outlined, [
     '["shop"~"^(bakery|confectionery|pastry|chocolate|deli|farm|gift|craft)\$"]',
@@ -24,10 +22,8 @@ enum PlaceCategory {
   final String label;
   final IconData icon;
 
-  /// Overpass QL tag filters.
   final List<String> filters;
 
-  /// Plain search words for the Nominatim fallback.
   final List<String> searchTerms;
 }
 
@@ -52,17 +48,12 @@ class NearbyPlace {
   final double longitude;
   final double distanceKm;
 
-  /// Cuisine, shop type or street. May be empty.
   final String detail;
 
-  /// True when OpenStreetMap tags it as part of a brand or chain.
   final bool isChain;
 
-  /// Website from OpenStreetMap, or empty when unknown.
   final String website;
 
-  /// Builds a place from one Overpass element. Returns null for unnamed
-  /// places or ones without coordinates.
   static NearbyPlace? fromOverpass(
     Map<String, dynamic> element,
     double originLat,
@@ -101,8 +92,6 @@ class NearbyPlace {
     );
   }
 
-  /// Builds a place from one Nominatim search result (used when Overpass is
-  /// unreachable). Returns null for results without a name.
   static NearbyPlace? fromNominatim(
     Map<String, dynamic> item,
     double originLat,

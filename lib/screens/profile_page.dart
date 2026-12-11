@@ -14,7 +14,6 @@ import '../widgets/common.dart';
 import '../widgets/duo.dart';
 import '../widgets/mascot.dart';
 
-/// Profile tab: sign in, your profile, stats, your friend code.
 class ProfilePage extends StatelessWidget {
   const ProfilePage({
     super.key,
@@ -23,7 +22,6 @@ class ProfilePage extends StatelessWidget {
     this.peopleCount = 0,
   });
 
-  /// Numbers for the statistics row, passed in by the home screen.
   final int galaCount;
   final int upcomingCount;
   final int peopleCount;
@@ -173,7 +171,6 @@ class _SignedIn extends StatelessWidget {
             expand: true,
             sound: Sound.remove,
             onPressed: () async {
-              // Stop sharing (and remove shared positions) while still signed in.
               await LocationSharing.instance.stopAll();
               await cloud.signOut();
             },
@@ -184,7 +181,6 @@ class _SignedIn extends StatelessWidget {
   }
 }
 
-/// Big avatar, name, email and bio, centred.
 class _Header extends StatelessWidget {
   const _Header({
     required this.name,
@@ -243,7 +239,7 @@ class _Header extends StatelessWidget {
           name,
           textAlign: TextAlign.center,
           maxLines: 2,
-          overflow: TextOverflow.ellipsis,
+          overflow: TextOverflow.fade,
           style: duoText(
             size: 27,
             weight: FontWeight.w900,
@@ -283,7 +279,6 @@ class _Header extends StatelessWidget {
   }
 }
 
-/// Three small stat cards with count-up numbers.
 class _Stats extends StatelessWidget {
   const _Stats({
     required this.galas,
@@ -344,7 +339,6 @@ class _Stats extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      // The mascot stands on the stats row, on the right of the label.
       MascotPerch(label: _label(context, 'STATISTICS')),
       Row(
         children: [
@@ -530,7 +524,6 @@ class _ProfileDialogState extends State<_ProfileDialog> {
     setState(() => color = value);
   }
 
-  /// One picture to pick from, with a ring and a tick when chosen.
   Widget pictureTile(int index) {
     final duo = context.duo;
     final value = pictureValue(index);
@@ -610,7 +603,6 @@ class _ProfileDialogState extends State<_ProfileDialog> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const SizedBox(height: 4),
-            // Live preview of the chosen picture or colour.
             Center(
               child: ListenableBuilder(
                 listenable: name,
@@ -727,7 +719,6 @@ class _ProfileDialogState extends State<_ProfileDialog> {
   }
 }
 
-/// Shows your own friend code with copy and share buttons.
 class FriendCodeCard extends StatelessWidget {
   const FriendCodeCard({super.key});
 

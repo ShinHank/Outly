@@ -21,7 +21,6 @@ String _stamp(DateTime t) {
   return '${t.day} ${months[t.month - 1]}, ${_clock(t)}';
 }
 
-/// Group chat for one gala. Messages live in galas/{id}/messages.
 class GroupChatTab extends StatefulWidget {
   const GroupChatTab({super.key, required this.group});
   final SharedGala group;
@@ -32,7 +31,6 @@ class GroupChatTab extends StatefulWidget {
 class _GroupChatTabState extends State<GroupChatTab> {
   final input = TextEditingController();
   bool sending = false;
-  // Created once so typing or sending does not re-subscribe to Firestore.
   late final Stream<List<ChatMessage>> messageStream =
       Cloud.instance.messages(widget.group.id);
 
@@ -60,7 +58,6 @@ class _GroupChatTabState extends State<GroupChatTab> {
     }
   }
 
-  /// One-tap messages for the moments that matter on an outing.
   static const quickReplies = [
     'On my way 🚶',
     "I'm here 📍",
@@ -153,7 +150,6 @@ class _GroupChatTabState extends State<GroupChatTab> {
                   ),
                 );
               }
-              // Newest first, so the list is reversed and sticks to the bottom.
               return ListView.builder(
                 reverse: true,
                 padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),

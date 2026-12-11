@@ -4,8 +4,6 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
-/// Renders a RepaintBoundary to PNG bytes at a fixed pixel width, so exports
-/// look the same on every device.
 Future<Uint8List?> capturePng(GlobalKey key, {required double width}) async {
   final boundary =
       key.currentContext?.findRenderObject() as RenderRepaintBoundary?;

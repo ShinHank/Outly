@@ -1,17 +1,12 @@
 import 'package:flutter/material.dart';
 
-/// Fixed brand greens. Used where the colour must not change with the theme,
-/// such as the exported plan image and the hero card gradient.
 const brand = Color(0xFF2E7D32);
 const brandDark = Color(0xFF1B5E20);
 
-/// Default accent for the app UI (sky blue). The theme sheet can change it.
 const defaultAccent = Color(0xFF1CB0F6);
 
 const _radius = 20.0;
 
-/// The accent colour and its deeper shade, used for gradients that should
-/// follow the person's chosen accent in both light and dark mode.
 @immutable
 class BrandColors extends ThemeExtension<BrandColors> {
   const BrandColors({required this.accent, required this.deep});
@@ -32,7 +27,6 @@ class BrandColors extends ThemeExtension<BrandColors> {
   }
 }
 
-/// Same hue as [base], with the given saturation (optional) and lightness.
 Color _tone(Color base, double lightness, [double? saturation]) {
   final hsl = HSLColor.fromColor(base);
   return hsl
@@ -41,32 +35,23 @@ Color _tone(Color base, double lightness, [double? saturation]) {
       .toColor();
 }
 
-/// Theme-aware colours, read from the active [ColorScheme] so every widget
-/// follows light and dark mode automatically.
 extension ThemeColors on BuildContext {
-  /// Chosen accent for gradients (not lightened in dark mode).
   Color get accent =>
       Theme.of(this).extension<BrandColors>()?.accent ?? brand;
 
-  /// Deeper shade of the accent, the dark end of gradients.
   Color get accentDeep =>
       Theme.of(this).extension<BrandColors>()?.deep ?? brandDark;
 
   ColorScheme get _scheme => Theme.of(this).colorScheme;
 
-  /// Main green (lighter in dark mode so it stays readable).
   Color get brandColor => _scheme.primary;
 
-  /// Text/icons placed on top of [brandColor].
   Color get onBrand => _scheme.onPrimary;
 
-  /// Soft green tint for selected chips and badges.
   Color get soft => _scheme.primaryContainer;
 
-  /// Hairline borders and dividers.
   Color get border => _scheme.outlineVariant;
 
-  /// Secondary text.
   Color get muted => _scheme.onSurfaceVariant;
 }
 
@@ -142,6 +127,76 @@ ThemeData buildTheme(
       backgroundColor: scheme.surface,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+    ),
+    timePickerTheme: TimePickerThemeData(
+      backgroundColor: scheme.surface,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+      hourMinuteShape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+      ),
+      hourMinuteColor: WidgetStateColor.resolveWith(
+        (states) => states.contains(WidgetState.selected)
+            ? scheme.primaryContainer
+            : scheme.surfaceContainerHighest,
+      ),
+      hourMinuteTextColor: WidgetStateColor.resolveWith(
+        (states) => states.contains(WidgetState.selected)
+            ? scheme.primary
+            : scheme.onSurface,
+      ),
+      hourMinuteTextStyle: const TextStyle(
+        fontSize: 44,
+        fontWeight: FontWeight.w800,
+      ),
+      dayPeriodShape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: scheme.outlineVariant),
+      ),
+      dayPeriodColor: WidgetStateColor.resolveWith(
+        (states) => states.contains(WidgetState.selected)
+            ? scheme.primaryContainer
+            : Colors.transparent,
+      ),
+      dayPeriodTextColor: WidgetStateColor.resolveWith(
+        (states) => states.contains(WidgetState.selected)
+            ? scheme.primary
+            : scheme.onSurfaceVariant,
+      ),
+      dayPeriodTextStyle: const TextStyle(
+        fontSize: 15,
+        fontWeight: FontWeight.w800,
+      ),
+      dialBackgroundColor: scheme.surfaceContainerHighest,
+      dialHandColor: scheme.primary,
+      dialTextColor: WidgetStateColor.resolveWith(
+        (states) => states.contains(WidgetState.selected)
+            ? scheme.onPrimary
+            : scheme.onSurface,
+      ),
+      entryModeIconColor: scheme.onSurfaceVariant,
+      helpTextStyle: TextStyle(
+        fontSize: 12,
+        fontWeight: FontWeight.w800,
+        letterSpacing: 1.2,
+        color: scheme.onSurfaceVariant,
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: scheme.surfaceContainerHighest,
+        contentPadding: EdgeInsets.zero,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide.none,
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide.none,
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide(color: scheme.primary, width: 2),
+        ),
+      ),
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,

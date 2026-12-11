@@ -3,23 +3,15 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../core/format.dart';
 import '../core/schedule.dart';
+import '../models/avatar.dart';
 import '../models/location.dart';
 import '../models/weather_info.dart';
 import '../theme/app_theme.dart';
 import 'duo.dart' show duoShade;
 import 'pop.dart' show PopColors;
 
-/// Designs offered for the plan image. The index is what gets saved on the
-/// gala, so keep the order. 0 is the original look.
 const planStyleNames = ['Classic', 'Duo', 'Pop', 'Clean'];
 
-/// The shareable plan image: a poster-style ticket with a date block, a
-/// timeline of stops, the people coming and the plan notes.
-///
-/// It can be drawn in several designs ([style]) and in any background colour.
-/// It is always drawn on a 360px-wide canvas and scaled to fit, so exports
-/// look identical on every device. The height grows with the number of stops,
-/// participants, tags and the length of the plan.
 class PlanCard extends StatelessWidget {
   const PlanCard({
     super.key,
@@ -32,6 +24,7 @@ class PlanCard extends StatelessWidget {
     this.weatherText = '',
     this.weatherCode = -1,
     this.guests = const [],
+    this.guestColors = const [],
     this.background = 0,
     this.style = 0,
     this.status = '',
@@ -39,7 +32,6 @@ class PlanCard extends StatelessWidget {
   final String name;
   final DateTime date;
 
-  /// Last day of a multi-day outing, or null for a single day.
   final DateTime? endDate;
   final List<GalaLocation> locations;
   final List<String> tags;
@@ -47,16 +39,14 @@ class PlanCard extends StatelessWidget {
   final String weatherText;
   final int weatherCode;
 
-  /// Names of the people who are coming.
   final List<String> guests;
 
-  /// Background colour (ARGB). 0 means the default Outly blue.
+  final List<int?> guestColors;
+
   final int background;
 
-  /// Design: 0 Classic, 1 Duo, 2 Pop, 3 Clean (see [planStyleNames]).
   final int style;
 
-  /// Planning, Upcoming or Done. Left out of the image when empty.
   final String status;
 
   static const _canvasWidth = 360.0;
@@ -79,8 +69,6 @@ class PlanCard extends StatelessWidget {
       final width = constraints.maxWidth.isFinite
           ? constraints.maxWidth
           : _canvasWidth;
-      // A tight width makes FittedBox scale the canvas up or down to fit,
-      // and the height follows the content.
       return SizedBox(
         width: width,
         child: FittedBox(
@@ -92,14 +80,10 @@ class PlanCard extends StatelessWidget {
     },
   );
 
-  // ---------------------------------------------------------------- look --
-
   int get _s => style.clamp(0, planStyleNames.length - 1);
 
-  /// Dark end of the chosen colour (text on white, calendar band).
   Color get _deep => planGradient(background).first;
 
-  /// Bright end of the chosen colour (solid fills in the flat designs).
   Color get _light => planGradient(background).last;
 
   Color get _text => switch (_s) {
@@ -130,7 +114,6 @@ class PlanCard extends StatelessWidget {
     _ => Colors.white,
   };
 
-  /// Text style for the active design. [display] picks the heading font.
   TextStyle _t(
     double size, {
     FontWeight weight = FontWeight.w700,
@@ -192,8 +175,6 @@ class PlanCard extends StatelessWidget {
     }
   }
 
-  // ------------------------------------------------------------- pieces --
-
   Widget caption(String text) {
     final color = switch (_s) {
       1 => _deep,
@@ -239,7 +220,7 @@ class PlanCard extends StatelessWidget {
         child: Text(
           text,
           maxLines: 1,
-          overflow: TextOverflow.ellipsis,
+          overflow: TextOverflow.fade,
           style: _t(12, color: _s == 3 ? const Color(0xFF444444) : _text),
         ),
       ),
@@ -333,7 +314,7 @@ class PlanCard extends StatelessWidget {
               child: Text(
                 weatherText,
                 maxLines: 2,
-                overflow: TextOverflow.ellipsis,
+                overflow: TextOverflow.fade,
                 style: _t(12, weight: FontWeight.w600, color: fg, height: 1.2),
               ),
             ),
@@ -343,7 +324,6 @@ class PlanCard extends StatelessWidget {
     );
   }
 
-  /// Calendar tile: month on a band, big day, weekday.
   Widget dateTile(bool multiDay) {
     final sameMonth =
         multiDay && endDate!.month == date.month && endDate!.year == date.year;
@@ -409,7 +389,6 @@ class PlanCard extends StatelessWidget {
           ),
           Padding(
             padding: EdgeInsets.fromLTRB(6, sameMonth ? 12 : 8, 6, 0),
-            // A range like 26–28 is smaller and stays on one line.
             child: FittedBox(
               fit: BoxFit.scaleDown,
               child: Text(
@@ -477,7 +456,6 @@ class PlanCard extends StatelessWidget {
     );
   }
 
-  /// One stop on the timeline: time, numbered badge on a rail, place name.
   Widget stopRow(int index) {
     final stop = locations[index];
     final last = index == locations.length - 1;
@@ -522,7 +500,7 @@ class PlanCard extends StatelessWidget {
               child: Text(
                 shortName(stop.name),
                 maxLines: 2,
-                overflow: TextOverflow.ellipsis,
+                overflow: TextOverflow.fade,
                 style: _t(15, height: 1.2),
               ),
             ),
@@ -546,7 +524,7 @@ class PlanCard extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: rows);
   }
 
-  Widget avatar(String label, int i, {bool filled = true}) {
+  Widget avatar(String label, int i, {bool filled = true, int? picture}) {
     final Color fill;
     final Color fg;
     final Color ring;
@@ -570,6 +548,22 @@ class PlanCard extends StatelessWidget {
         fg = filled ? _deep : Colors.white;
         ring = _deep;
     }
+    final asset = picture == null ? null : avatarAsset(picture);
+    if (asset != null) {
+      return Container(
+        width: 36,
+        height: 36,
+        decoration: BoxDecoration(
+          color: avatarColor(picture!),
+          shape: BoxShape.circle,
+          border: Border.all(color: ring, width: 2.5),
+          image: DecorationImage(
+            image: avatarImage(asset, width: 120),
+            fit: BoxFit.cover,
+          ),
+        ),
+      );
+    }
     return Container(
       width: 36,
       height: 36,
@@ -583,7 +577,7 @@ class PlanCard extends StatelessWidget {
     );
   }
 
-  Widget avatarStack(List<String> names) {
+  Widget avatarStack(List<String> names, List<int?> pictures) {
     const overlap = 24.0;
     final shown = names.take(7).toList();
     final extra = names.length - shown.length;
@@ -596,7 +590,11 @@ class PlanCard extends StatelessWidget {
           for (var i = 0; i < shown.length; i++)
             Positioned(
               left: i * overlap,
-              child: avatar(shown[i].trim()[0].toUpperCase(), i),
+              child: avatar(
+                shown[i].trim()[0].toUpperCase(),
+                i,
+                picture: pictures[i],
+              ),
             ),
           if (extra > 0)
             Positioned(
@@ -639,7 +637,7 @@ class PlanCard extends StatelessWidget {
         child: Text(
           label,
           maxLines: 3,
-          overflow: TextOverflow.ellipsis,
+          overflow: TextOverflow.fade,
           style: _t(30, color: onColor, height: 1.08, display: true),
         ),
       );
@@ -647,7 +645,7 @@ class PlanCard extends StatelessWidget {
     return Text(
       label,
       maxLines: 3,
-      overflow: TextOverflow.ellipsis,
+      overflow: TextOverflow.fade,
       style: _t(
         34,
         weight: _s == 3 ? FontWeight.w800 : FontWeight.w900,
@@ -662,7 +660,7 @@ class PlanCard extends StatelessWidget {
     final text = Text(
       plan.trim(),
       maxLines: 12,
-      overflow: TextOverflow.ellipsis,
+      overflow: TextOverflow.fade,
       style: _t(
         14,
         weight: _s == 0 ? FontWeight.w400 : FontWeight.w600,
@@ -716,15 +714,19 @@ class PlanCard extends StatelessWidget {
     }
   }
 
-  // ------------------------------------------------------------- canvas --
-
-  /// All the content, shared by every design.
   Widget column() {
     final multiDay = endDate != null && !sameDay(date, endDate!);
     final days = multiDay ? endDate!.difference(date).inDays + 1 : 1;
     final shownTags = tags.take(6).toList();
     final extraTags = tags.length - shownTags.length;
-    final people = guests.where((g) => g.trim().isNotEmpty).toList();
+    final keep = [
+      for (var i = 0; i < guests.length; i++)
+        if (guests[i].trim().isNotEmpty) i,
+    ];
+    final people = [for (final i in keep) guests[i]];
+    final peopleColors = [
+      for (final i in keep) i < guestColors.length ? guestColors[i] : null,
+    ];
 
     return Padding(
       padding: const EdgeInsets.all(_padding),
@@ -787,12 +789,12 @@ class PlanCard extends StatelessWidget {
           ],
           if (people.isNotEmpty) ...[
             caption('WHO\'S COMING · ${people.length}'),
-            avatarStack(people),
+            avatarStack(people, peopleColors),
             const SizedBox(height: 10),
             Text(
               people.map((p) => p.trim()).join(', '),
               maxLines: 4,
-              overflow: TextOverflow.ellipsis,
+              overflow: TextOverflow.fade,
               style: _t(13, weight: FontWeight.w600, height: 1.35),
             ),
             const SizedBox(height: 26),
@@ -832,7 +834,6 @@ class PlanCard extends StatelessWidget {
     }
   }
 
-  /// The original look: colour gradient, dot grid, light sweep, faded logo.
   Widget classicFrame(Widget body) => ConstrainedBox(
     constraints: const BoxConstraints(minHeight: _minHeight),
     child: DecoratedBox(
@@ -881,7 +882,6 @@ class PlanCard extends StatelessWidget {
     ),
   );
 
-  /// Matches the app UI: flat colour, a white bordered card with a solid lip.
   Widget duoFrame(Widget body) => ConstrainedBox(
     constraints: const BoxConstraints(minHeight: _minHeight),
     child: ColoredBox(
@@ -906,7 +906,6 @@ class PlanCard extends StatelessWidget {
     ),
   );
 
-  /// Sticker look: cream paper, ink outlines, hard shadows, pastel accents.
   Widget popFrame(Widget body) => ConstrainedBox(
     constraints: const BoxConstraints(minHeight: _minHeight),
     child: ColoredBox(
@@ -939,7 +938,6 @@ class PlanCard extends StatelessWidget {
     ),
   );
 
-  /// Quiet, editorial look: warm paper, serif title, colour only as accent.
   Widget cleanFrame(Widget body) => ConstrainedBox(
     constraints: const BoxConstraints(minHeight: _minHeight),
     child: ColoredBox(
@@ -980,7 +978,6 @@ class _DotGridPainter extends CustomPainter {
       oldDelegate.color != color;
 }
 
-/// Backgrounds offered for the plan image. The first is the app's blue.
 const planBackgrounds = <(String, int)>[
   ('Sky', 0),
   ('Ocean', 0xFF1565C0),
@@ -994,11 +991,8 @@ const planBackgrounds = <(String, int)>[
   ('Charcoal', 0xFF263238),
 ];
 
-/// Deep end of the default blue plan gradient (the light end is the app's
-/// sky-blue accent).
 const planBlueDeep = Color(0xFF1277C9);
 
-/// Deep-to-light gradient for a plan background colour.
 List<Color> planGradient(int value) {
   if (value == 0) return const [planBlueDeep, defaultAccent];
   final base = Color(value);
@@ -1007,8 +1001,6 @@ List<Color> planGradient(int value) {
   return [deep.toColor(), base];
 }
 
-/// Drop bar for choosing the plan image background: collapsed it shows the
-/// current colour, tapped it opens the row of colour dots.
 class PlanBackgroundPicker extends StatefulWidget {
   const PlanBackgroundPicker({
     super.key,
@@ -1124,9 +1116,6 @@ class _PlanBackgroundPickerState extends State<PlanBackgroundPicker> {
   }
 }
 
-/// Drop bar for choosing the plan image design (Classic, Duo, Pop, Clean).
-/// Collapsed it shows the current design, tapped it opens a row of previews
-/// drawn in the currently chosen background colour.
 class PlanDesignPicker extends StatefulWidget {
   const PlanDesignPicker({
     super.key,
@@ -1135,10 +1124,8 @@ class PlanDesignPicker extends StatefulWidget {
     required this.onChanged,
   });
 
-  /// Selected design index (see [planStyleNames]).
   final int value;
 
-  /// Current background colour, so the previews match what will be drawn.
   final int color;
   final ValueChanged<int> onChanged;
 
@@ -1162,8 +1149,6 @@ class _PlanDesignPickerState extends State<PlanDesignPicker> {
         ),
       );
 
-  /// Tiny stand-in for the card: header, title and list rows. It is laid out
-  /// at a fixed size and scaled to fit, so it can never overflow.
   Widget miniBody({
     required Color tile,
     required Color strong,

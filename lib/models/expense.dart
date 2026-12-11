@@ -12,7 +12,6 @@ class Expense {
   final String title;
   final double amount;
 
-  /// A participant id, or [hostId].
   final String paidBy;
   final List<String> splitWith;
 
@@ -40,7 +39,6 @@ class Transfer {
   final double amount;
 }
 
-/// Net balance per person: positive = is owed money, negative = owes money.
 Map<String, double> balances(List<Expense> expenses) {
   final net = <String, double>{};
   for (final e in expenses) {
@@ -54,7 +52,6 @@ Map<String, double> balances(List<Expense> expenses) {
   return net;
 }
 
-/// Fewest-ish payments that settle everyone up.
 List<Transfer> settle(Map<String, double> net) {
   final debtors =
       net.entries
