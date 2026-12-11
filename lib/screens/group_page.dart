@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../core/conflicts.dart';
 import '../models/cloud_models.dart';
 import '../models/gala.dart';
 import '../services/cloud.dart';
@@ -34,7 +35,7 @@ class GroupPage extends StatefulWidget {
 class _GroupPageState extends State<GroupPage> {
   Scaffold shell(Widget body, {PreferredSizeWidget? bottom}) => Scaffold(
     appBar: AppBar(
-      title: Text(widget.title, maxLines: 1, overflow: TextOverflow.fade, softWrap: false),
+      title: Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis, softWrap: false),
       bottom: bottom,
     ),
     body: body,
@@ -228,6 +229,18 @@ class _PeopleTab extends StatelessWidget {
   }
 
   Future<void> answer(BuildContext context, String rsvp) async {
+    final me = Cloud.instance.uid;
+    if (rsvp != 'pass' && group.rsvpOf(me) == 'pass') {
+      final gala = group.toGala();
+      final go = await confirmConflicts(
+        context,
+        findConflicts(gala.date, gala.endDate, excludeId: group.id),
+        title: 'You are busy that day',
+        proceedLabel: 'Rejoin anyway',
+        cancelLabel: 'Not now',
+      );
+      if (!go || !context.mounted) return;
+    }
     try {
       await Cloud.instance.setRsvp(group.id, rsvp);
       if (rsvp == 'pass') await LocationSharing.instance.stop(group.id);
@@ -413,7 +426,7 @@ class _PeopleTab extends StatelessWidget {
                         child: Text(
                           '${rsvpLabels[m.rsvp]} · ${roleLabels[m.role] ?? m.role}',
                           maxLines: 1,
-                          overflow: TextOverflow.fade,
+                          overflow: TextOverflow.ellipsis,
                           softWrap: false,
                         ),
                       ),

@@ -329,7 +329,7 @@ class DuoChoice extends StatelessWidget {
       label,
       maxLines: 1,
       softWrap: false,
-      overflow: TextOverflow.fade,
+      overflow: TextOverflow.ellipsis,
       textAlign: TextAlign.center,
       style: duoText(
         size: dense ? 14.5 : 15.5,
@@ -363,7 +363,7 @@ class DuoChoice extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
               decoration: BoxDecoration(
-                color: Duo.orange,
+                color: accent,
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Text(
