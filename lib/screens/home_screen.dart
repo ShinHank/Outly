@@ -455,7 +455,10 @@ class _HomeScreenState extends State<HomeScreen> {
       _Filter.past => !_isUpcoming(g),
     };
     final shown = switch (filter) {
-      _Filter.all => items,
+      _Filter.all => [
+        ...upcoming,
+        ...items.where((g) => !_isUpcoming(g)).toList().reversed,
+      ],
       _Filter.upcoming => upcoming,
       _Filter.past =>
         items.where((g) => !_isUpcoming(g)).toList().reversed.toList(),
@@ -464,6 +467,17 @@ class _HomeScreenState extends State<HomeScreen> {
       for (final g in sharedGroups)
         if (matches(g.toGala())) g,
     ];
+    if (filter == _Filter.all) {
+      final live = sharedShown.where((g) => _isUpcoming(g.toGala())).toList();
+      final done = sharedShown
+          .where((g) => !_isUpcoming(g.toGala()))
+          .toList()
+          .reversed;
+      sharedShown
+        ..clear()
+        ..addAll(live)
+        ..addAll(done);
+    }
     return RefreshIndicator(
       onRefresh: () {
         Sfx.instance.play(Sound.pop);
@@ -557,9 +571,8 @@ class _HomeScreenState extends State<HomeScreen> {
         .toList();
     final hasWeather = parts.isNotEmpty;
     final temperature = parts.length > 1 ? parts[1] : parts.firstOrNull ?? '';
-    final condition = parts.length > 2
-        ? '${parts.first} · ${parts[2]}'
-        : (parts.isNotEmpty ? parts.first : '');
+    final condition = parts.isNotEmpty ? parts.first : '';
+    final rain = parts.length > 2 ? parts[2] : null;
     final spent = next.expenses.fold<double>(0, (sum, e) => sum + e.amount);
     return DuoCard(
       padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 4),
@@ -574,6 +587,7 @@ class _HomeScreenState extends State<HomeScreen> {
               hasWeather ? temperature : 'No forecast',
               hasWeather ? condition : 'Weather',
               Duo.blue,
+              extra: hasWeather ? rain : null,
             ),
           ),
           Container(width: 2, height: 44, color: duo.border),
@@ -590,7 +604,13 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget quickCell(IconData icon, String value, String label, Color color) {
+  Widget quickCell(
+    IconData icon,
+    String value,
+    String label,
+    Color color, {
+    String? extra,
+  }) {
     final duo = context.duo;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -632,6 +652,29 @@ class _HomeScreenState extends State<HomeScreen> {
                     letterSpacing: 0.8,
                   ),
                 ),
+                if (extra != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.water_drop_rounded, size: 12, color: color),
+                        const SizedBox(width: 3),
+                        Flexible(
+                          child: Text(
+                            extra,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: duoText(
+                              size: 12,
+                              weight: FontWeight.w800,
+                              color: color,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
               ],
             ),
           ),

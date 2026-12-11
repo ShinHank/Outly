@@ -15,20 +15,17 @@ class ParticipantDialog extends StatefulWidget {
 
 class _ParticipantDialogState extends State<ParticipantDialog> {
   late final TextEditingController name;
-  late final TextEditingController email;
   String? nameError;
 
   @override
   void initState() {
     super.initState();
     name = TextEditingController(text: widget.existing?.name);
-    email = TextEditingController(text: widget.existing?.email);
   }
 
   @override
   void dispose() {
     name.dispose();
-    email.dispose();
     super.dispose();
   }
 
@@ -43,7 +40,7 @@ class _ParticipantDialogState extends State<ParticipantDialog> {
       Participant(
         id: widget.existing?.id,
         name: trimmed,
-        email: email.text.trim(),
+        email: '',
         availableDates: widget.existing?.availableDates ?? const [],
         uid: widget.existing?.uid ?? '',
       ),
@@ -115,14 +112,6 @@ class _ParticipantDialogState extends State<ParticipantDialog> {
                   decoration: InputDecoration(
                     labelText: 'Name',
                     errorText: nameError,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: email,
-                  keyboardType: TextInputType.emailAddress,
-                  decoration: const InputDecoration(
-                    labelText: 'Email (optional)',
                   ),
                 ),
                 const SizedBox(height: 20),

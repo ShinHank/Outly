@@ -1437,7 +1437,7 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
         ? 'You'
         : person.hasApp
         ? 'Friend on Outly'
-        : (person.email.isEmpty ? 'Not on Outly' : person.email);
+        : 'Not on Outly';
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(

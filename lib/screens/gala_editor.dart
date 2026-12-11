@@ -1123,11 +1123,7 @@ class _GalaEditorState extends State<GalaEditor> {
             for (final person in peopleList)
               personRow(
                   person.name.isEmpty ? 'Unnamed' : person.name,
-                  person.hasApp
-                      ? 'Friend on Outly'
-                      : (person.email.trim().length > 1
-                            ? person.email
-                            : 'Not on Outly'),
+                  person.hasApp ? 'Friend on Outly' : 'Not on Outly',
                   selected.contains(person.id),
                   () => setState(
                     () => selected.contains(person.id)
@@ -1235,9 +1231,9 @@ class _GalaEditorState extends State<GalaEditor> {
                           style: const TextStyle(fontWeight: FontWeight.w800),
                         ),
                         Text(
-                          forecast.rainChance == null
+                          forecast.rainText == null
                               ? forecast.range
-                              : '${forecast.range} · ${forecast.rainChance}% rain',
+                              : '${forecast.range} · ${forecast.rainText}',
                         ),
                         if (place.isNotEmpty)
                           Text(

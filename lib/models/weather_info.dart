@@ -52,11 +52,24 @@ class WeatherInfo {
     required this.max,
     required this.min,
     this.rainChance,
+    this.rainMm,
   });
   final int code;
   final double max;
   final double min;
   final int? rainChance;
+
+  /// Total rainfall (mm). Only known for past dates, where there is no
+  /// forecast probability.
+  final double? rainMm;
+
+  String? get rainText {
+    final chance = rainChance;
+    if (chance != null) return '$chance% rain';
+    final mm = rainMm;
+    if (mm == null) return null;
+    return mm < 0.1 ? 'No rain' : '${mm.toStringAsFixed(mm < 10 ? 1 : 0)} mm rain';
+  }
 
   String get label => switch (code) {
     0 => 'Clear sky',
@@ -78,8 +91,7 @@ class WeatherInfo {
   String get range => '${min.round()}° / ${max.round()}°C';
 
   String get summary {
-    final rain = rainChance;
-    final rainText = rain == null ? '' : ' · $rain% rain';
-    return '$label · $range$rainText';
+    final rain = rainText;
+    return '$label · $range${rain == null ? '' : ' · $rain'}';
   }
 }

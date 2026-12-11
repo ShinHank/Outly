@@ -255,7 +255,6 @@ class _ParticipantsPageState extends State<ParticipantsPage> {
 
   Widget personCard(BuildContext context, Participant person, Color tone) {
     final duo = context.duo;
-    final email = person.email.trim();
     return DuoCard(
       padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
       onTap: () => edit(person),
@@ -299,7 +298,7 @@ class _ParticipantsPageState extends State<ParticipantsPage> {
                   )
                 else
                   Text(
-                    email.length > 1 ? email : 'Not on Outly',
+                    'Not on Outly',
                     maxLines: 1,
                     overflow: TextOverflow.fade,
                     style: duoText(size: 14, color: duo.muted),

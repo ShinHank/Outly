@@ -287,7 +287,8 @@ class ApiService {
         'longitude': '$lon',
         'start_date': dateKey,
         'end_date': dateKey,
-        'daily': 'weather_code,temperature_2m_max,temperature_2m_min',
+        'daily':
+            'weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum',
         'timezone': 'auto',
       });
     }
@@ -321,6 +322,7 @@ class ApiService {
       max: hi.toDouble(),
       min: lo.toDouble(),
       rainChance: at('precipitation_probability_max')?.round(),
+      rainMm: at('precipitation_sum')?.toDouble(),
     );
   }
 }
