@@ -36,7 +36,7 @@ class ThemeSettings {
   /// Use a true black background in dark mode.
   final bool pureBlack;
 
-  /// Show Outly, the mascot, on the home, detail and profile screens.
+  /// Show Abunis, the mascot, on the home, detail and profile screens.
   final bool showMascot;
 
   /// True when [accent] is not one of the preset colours.

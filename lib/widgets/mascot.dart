@@ -33,7 +33,7 @@ class MascotGate extends StatelessWidget {
 
 enum MascotMotion { still, bob, jump }
 
-/// Outly, the Anubis cat. Bobs slowly by default, or hops for celebrations.
+/// Abunis, the Anubis cat. Bobs slowly by default, or hops for celebrations.
 /// Stands still when the phone asks for reduced motion, and disappears while
 /// the keyboard is open so he never gets in the way of typing.
 class Mascot extends StatefulWidget {
