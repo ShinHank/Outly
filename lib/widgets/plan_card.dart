@@ -41,7 +41,7 @@ class PlanCard extends StatelessWidget {
   /// Names of the people who are coming.
   final List<String> guests;
 
-  /// Background colour (ARGB). 0 means the default Outly green.
+  /// Background colour (ARGB). 0 means the default Outly blue.
   final int background;
 
   /// Planning, Upcoming or Done. Left out of the image when empty.
@@ -618,10 +618,11 @@ class _DotGridPainter extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
-/// Backgrounds offered for the plan image. The first is the original green.
+/// Backgrounds offered for the plan image. The first is the app's blue.
 const planBackgrounds = <(String, int)>[
-  ('Forest', 0),
+  ('Sky', 0),
   ('Ocean', 0xFF1565C0),
+  ('Forest', 0xFF2E7D32),
   ('Teal', 0xFF00796B),
   ('Grape', 0xFF6A1B9A),
   ('Rose', 0xFFC2185B),
@@ -631,9 +632,13 @@ const planBackgrounds = <(String, int)>[
   ('Charcoal', 0xFF263238),
 ];
 
+/// Deep end of the default blue plan gradient (the light end is the app's
+/// sky-blue accent).
+const planBlueDeep = Color(0xFF1277C9);
+
 /// Deep-to-light gradient for a plan background colour.
 List<Color> planGradient(int value) {
-  if (value == 0) return const [brandDark, brand];
+  if (value == 0) return const [planBlueDeep, defaultAccent];
   final base = Color(value);
   final hsl = HSLColor.fromColor(base);
   final deep = hsl.withLightness((hsl.lightness * 0.62).clamp(0.0, 1.0).toDouble());

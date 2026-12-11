@@ -47,7 +47,7 @@ class Gala {
   /// Base64 PNG of the plan image, captured when the gala is saved.
   final String thumbnail;
 
-  /// Background colour of the plan image (ARGB). 0 means the default green.
+  /// Background colour of the plan image (ARGB). 0 means the default blue.
   final int planColor;
   final List<String> participantIds;
 
