@@ -70,6 +70,7 @@ class _GalaEditorState extends State<GalaEditor> {
 
   String thumbnail = '';
   int planColor = 0;
+  int planStyle = 0;
 
   @override
   void initState() {
@@ -88,6 +89,7 @@ class _GalaEditorState extends State<GalaEditor> {
     weatherCode = gala?.weatherCode ?? -1;
     thumbnail = gala?.thumbnail ?? '';
     planColor = gala?.planColor ?? 0;
+    planStyle = gala?.planStyle ?? 0;
     locations.addAll(sortStops(gala?.locations ?? const [], date));
     if (locations.isEmpty && lat != 0 && lon != 0) {
       locations.add(
@@ -732,6 +734,7 @@ class _GalaEditorState extends State<GalaEditor> {
         weatherCode: weatherCode,
         thumbnail: thumb,
         planColor: planColor,
+        planStyle: planStyle,
         participantIds: selected.toList(),
         // Expenses are carried over, minus anyone deleted in this editor.
         expenses: widget.gala?.expenses ?? const [],
@@ -1146,9 +1149,16 @@ class _GalaEditorState extends State<GalaEditor> {
                   weatherText: weatherText,
                   weatherCode: weatherCode,
                   background: planColor,
+                  style: planStyle,
                   status: status,
                 ),
               ),
+            ),
+            const SizedBox(height: 12),
+            PlanDesignPicker(
+              value: planStyle,
+              color: planColor,
+              onChanged: (value) => setState(() => planStyle = value),
             ),
             const SizedBox(height: 12),
             PlanBackgroundPicker(

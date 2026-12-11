@@ -317,11 +317,18 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
                       weatherText: liveWeather?.summary ?? gala.weather,
                       weatherCode: liveWeather?.code ?? gala.weatherCode,
                       background: gala.planColor,
+                      style: gala.planStyle,
                       status: gala.status,
                     ),
                   ),
                 ),
                 if (!widget.readOnly) ...[
+                  const SizedBox(height: 12),
+                  PlanDesignPicker(
+                    value: gala.planStyle,
+                    color: gala.planColor,
+                    onChanged: changePlanStyle,
+                  ),
                   const SizedBox(height: 12),
                   PlanBackgroundPicker(
                     value: gala.planColor,
@@ -398,12 +405,24 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
   /// the card on the home screen matches.
   Future<void> changePlanColor(int value) async {
     if (value == gala.planColor) return;
-    setState(() => gala = gala.copyWith(planColor: value));
-    var updated = gala;
+    await changeLook(gala.copyWith(planColor: value));
+  }
+
+  /// Changes the plan image design and refreshes the saved thumbnail.
+  Future<void> changePlanStyle(int value) async {
+    if (value == gala.planStyle) return;
+    await changeLook(gala.copyWith(planStyle: value));
+  }
+
+  Future<void> changeLook(Gala next) async {
+    setState(() => gala = next);
+    var updated = next;
     try {
+      // Wait a frame so the card is redrawn in the new design first.
+      await WidgetsBinding.instance.endOfFrame;
       final bytes = await capturePng(planKey, width: 320);
       if (bytes != null) {
-        updated = gala.copyWith(thumbnail: base64Encode(bytes));
+        updated = next.copyWith(thumbnail: base64Encode(bytes));
       }
     } on Exception {
       // Keep the old thumbnail if capturing fails.
