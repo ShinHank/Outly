@@ -334,6 +334,40 @@ class _GalaEditorState extends State<GalaEditor> {
     }
   }
 
+  /// Index of the stop that is *this* place: same spot (within ~3 m) or the
+  /// same name nearby. A loose radius made neighbouring shops look "added".
+  int stopIndexFor(String name, double latitude, double longitude) {
+    final wanted = name.trim().toLowerCase();
+    return locations.indexWhere((item) {
+      final dLat = (item.latitude - latitude).abs();
+      final dLon = (item.longitude - longitude).abs();
+      if (dLat < 0.00003 && dLon < 0.00003) return true;
+      return item.name.trim().toLowerCase() == wanted &&
+          dLat < 0.0005 &&
+          dLon < 0.0005;
+    });
+  }
+
+  /// Runs [change] and offsets the scroll so the nearby list stays put when
+  /// the stops above it grow or shrink.
+  void keepScrollPosition(VoidCallback change) {
+    final position = scroll.hasClients ? scroll.position : null;
+    final offset = position?.pixels ?? 0;
+    final extent = position?.maxScrollExtent ?? 0;
+    change();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !scroll.hasClients) return;
+      final delta = scroll.position.maxScrollExtent - extent;
+      if (delta == 0) return;
+      scroll.jumpTo(
+        (offset + delta).clamp(
+          scroll.position.minScrollExtent,
+          scroll.position.maxScrollExtent,
+        ),
+      );
+    });
+  }
+
   void addLocation(
     String name,
     double latitude,
@@ -344,11 +378,7 @@ class _GalaEditorState extends State<GalaEditor> {
   }) {
     if (latitude == 0 ||
         longitude == 0 ||
-        locations.any(
-          (item) =>
-              (item.latitude - latitude).abs() < 0.0002 &&
-              (item.longitude - longitude).abs() < 0.0002,
-        )) {
+        stopIndexFor(name, latitude, longitude) >= 0) {
       return;
     }
     final hadStops = locations.isNotEmpty;
@@ -548,6 +578,13 @@ class _GalaEditorState extends State<GalaEditor> {
                       context: context,
                       initialTime:
                           time ?? const TimeOfDay(hour: 18, minute: 0),
+                      helpText: 'SELECT TIME',
+                      builder: (pickerContext, child) => MediaQuery(
+                        data: MediaQuery.of(pickerContext).copyWith(
+                          alwaysUse24HourFormat: false,
+                        ),
+                        child: child ?? const SizedBox.shrink(),
+                      ),
                     );
                     if (picked != null) setLocal(() => time = picked);
                   },
@@ -1036,35 +1073,22 @@ class _GalaEditorState extends State<GalaEditor> {
               api: widget.api,
               places: locations,
               primaryIndex: activeLocation,
-              onAdd: (place) {
-                final position = scroll.hasClients ? scroll.position : null;
-                final offset = position?.pixels ?? 0;
-                final extent = position?.maxScrollExtent ?? 0;
-                addLocation(
+              onAdd: (place) => keepScrollPosition(
+                () => addLocation(
                   place.name,
                   place.latitude,
                   place.longitude,
                   local: !place.isChain,
                   keepAnchor: true,
                   website: place.website,
-                );
-                WidgetsBinding.instance.addPostFrameCallback((_) {
-                  if (!mounted || !scroll.hasClients) return;
-                  final grew = scroll.position.maxScrollExtent - extent;
-                  if (grew <= 0) return;
-                  scroll.jumpTo(
-                    (offset + grew).clamp(
-                      scroll.position.minScrollExtent,
-                      scroll.position.maxScrollExtent,
-                    ),
-                  );
-                });
-              },
-              isAdded: (place) => locations.any(
-                (item) =>
-                    (item.latitude - place.latitude).abs() < 0.0002 &&
-                    (item.longitude - place.longitude).abs() < 0.0002,
+                ),
               ),
+              onRemove: (place) {
+                final index = stopIndexFor(place.name, place.latitude, place.longitude);
+                if (index >= 0) keepScrollPosition(() => removeLocation(index));
+              },
+              isAdded: (place) =>
+                  stopIndexFor(place.name, place.latitude, place.longitude) >= 0,
             ),
           ], icon: Icons.storefront_outlined),
           section('Plan', [

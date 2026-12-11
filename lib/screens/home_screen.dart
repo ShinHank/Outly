@@ -557,13 +557,15 @@ class _HomeScreenState extends State<HomeScreen> {
         : (parts.isNotEmpty ? parts.first : '');
     final spent = next.expenses.fold<double>(0, (sum, e) => sum + e.amount);
     return DuoCard(
-      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
+      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 4),
       onTap: () => openDetail(next),
       child: Row(
         children: [
           Expanded(
             child: quickCell(
-              hasWeather ? weatherIconFor(next.weatherCode) : Icons.wb_sunny_rounded,
+              hasWeather
+                  ? weatherIconRounded(next.weatherCode)
+                  : Icons.wb_sunny_rounded,
               hasWeather ? temperature : 'No forecast',
               hasWeather ? condition : 'Weather',
               Duo.blue,
@@ -572,7 +574,7 @@ class _HomeScreenState extends State<HomeScreen> {
           Container(width: 2, height: 44, color: duo.border),
           Expanded(
             child: quickCell(
-              Icons.payments_rounded,
+              Icons.account_balance_wallet_rounded,
               spent > 0 ? money(spent) : 'No expenses',
               spent > 0 ? 'Spent so far' : 'Expenses',
               Duo.green,
@@ -586,11 +588,15 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget quickCell(IconData icon, String value, String label, Color color) {
     final duo = context.duo;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 8),
       child: Row(
         children: [
-          DuoIconBadge(icon: icon, color: color, size: 42),
-          const SizedBox(width: 10),
+          SizedBox(
+            width: 40,
+            height: 40,
+            child: DuoIconBadge(icon: icon, color: color, size: 40),
+          ),
+          const SizedBox(width: 8),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

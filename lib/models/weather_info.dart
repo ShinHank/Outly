@@ -22,6 +22,30 @@ IconData weatherIconFor(int code) => switch (code) {
   _ => Icons.cloud_outlined,
 };
 
+/// Solid, rounded variants so weather glyphs match the rest of the filled UI
+/// (the outlined set looks thin and mismatched inside round badges).
+IconData weatherIconRounded(int code) => switch (code) {
+  0 || 1 => Icons.wb_sunny_rounded,
+  2 => Icons.wb_cloudy_rounded,
+  3 || 45 || 48 => Icons.cloud_rounded,
+  51 ||
+  53 ||
+  55 ||
+  56 ||
+  57 ||
+  61 ||
+  63 ||
+  65 ||
+  66 ||
+  67 ||
+  80 ||
+  81 ||
+  82 => Icons.umbrella_rounded,
+  71 || 73 || 75 || 77 || 85 || 86 => Icons.ac_unit_rounded,
+  95 || 96 || 99 => Icons.thunderstorm_rounded,
+  _ => Icons.cloud_rounded,
+};
+
 class WeatherInfo {
   const WeatherInfo({
     required this.code,

@@ -47,3 +47,45 @@ Future<void> openPlacePage(
     );
   }
 }
+
+/// Asks before leaving the app, instead of redirecting straight to the web.
+Future<void> confirmOpenPlacePage(
+  BuildContext context, {
+  required ApiService api,
+  required String name,
+  required double latitude,
+  required double longitude,
+  String website = '',
+}) async {
+  final go = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      icon: const Icon(Icons.public_rounded),
+      title: Text(name, maxLines: 2, overflow: TextOverflow.ellipsis),
+      content: Text(
+        website.isNotEmpty
+            ? 'This opens the shop\'s website in your browser.'
+            : 'This searches the web for this place in your browser.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext, false),
+          child: const Text('Not now'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(dialogContext, true),
+          child: const Text('Open'),
+        ),
+      ],
+    ),
+  );
+  if (go != true || !context.mounted) return;
+  await openPlacePage(
+    context,
+    api: api,
+    name: name,
+    latitude: latitude,
+    longitude: longitude,
+    website: website,
+  );
+}

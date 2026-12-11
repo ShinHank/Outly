@@ -287,7 +287,7 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
             block(
               'Expenses',
               expenseWidgets(invited),
-              icon: Icons.payments_rounded,
+              icon: Icons.account_balance_wallet_rounded,
               color: Duo.green,
             ),
             block(

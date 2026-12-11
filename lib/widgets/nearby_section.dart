@@ -16,6 +16,7 @@ class NearbySection extends StatefulWidget {
     required this.places,
     required this.primaryIndex,
     required this.onAdd,
+    required this.onRemove,
     required this.isAdded,
   });
 
@@ -25,6 +26,7 @@ class NearbySection extends StatefulWidget {
 
   final int primaryIndex;
   final ValueChanged<NearbyPlace> onAdd;
+  final ValueChanged<NearbyPlace> onRemove;
   final bool Function(NearbyPlace) isAdded;
 
   @override
@@ -41,19 +43,17 @@ class _NearbySectionState extends State<NearbySection> {
   final cache = <PlaceCategory, List<NearbyPlace>>{};
   int request = 0;
 
-  double? chosenLat;
-  double? chosenLon;
+  GalaLocation? chosen;
   double fetchedLat = 0;
   double fetchedLon = 0;
 
   GalaLocation? get origin {
     final places = widget.places;
     if (places.isEmpty) return null;
-    if (chosenLat != null && chosenLon != null) {
+    final pick = chosen;
+    if (pick != null) {
       for (final place in places) {
-        if (place.latitude == chosenLat && place.longitude == chosenLon) {
-          return place;
-        }
+        if (identical(place, pick)) return place;
       }
     }
     return places[widget.primaryIndex.clamp(0, places.length - 1).toInt()];
@@ -88,35 +88,35 @@ class _NearbySectionState extends State<NearbySection> {
       if (newPrimary == null ||
           newPrimary.latitude != oldPrimary.latitude ||
           newPrimary.longitude != oldPrimary.longitude) {
-        chosenLat = null;
-        chosenLon = null;
+        chosen = null;
       }
+    }
+    if (chosen != null && !widget.places.any((p) => identical(p, chosen))) {
+      chosen = null;
     }
     if (latitude == fetchedLat && longitude == fetchedLon) return;
     fetchedLat = latitude;
     fetchedLon = longitude;
     cache.clear();
-    if (hasOrigin) {
-      setState(() {
-        loading = true;
-        error = null;
-      });
-      fetch(category);
-    } else {
-      setState(() {
-        loading = false;
-        error = null;
-      });
-    }
+    loading = hasOrigin;
+    error = null;
+    if (hasOrigin) fetch(category);
   }
 
+  bool isOrigin(GalaLocation place) => identical(place, origin);
+
   void chooseOrigin(GalaLocation place) {
-    if (place.latitude == latitude && place.longitude == longitude) return;
+    final primary = widget.places[
+        widget.primaryIndex.clamp(0, widget.places.length - 1).toInt()];
+    // Tapping the active chip again un-selects it and returns to the primary.
+    final target = isOrigin(place) && !identical(place, primary)
+        ? primary
+        : place;
+    if (identical(target, origin)) return;
     setState(() {
-      chosenLat = place.latitude;
-      chosenLon = place.longitude;
-      fetchedLat = place.latitude;
-      fetchedLon = place.longitude;
+      chosen = identical(target, primary) ? null : target;
+      fetchedLat = target.latitude;
+      fetchedLon = target.longitude;
       cache.clear();
       loading = true;
       error = null;
@@ -221,9 +221,7 @@ class _NearbySectionState extends State<NearbySection> {
                       dense: true,
                       label:
                           '${i == widget.primaryIndex ? '★ ' : ''}${i + 1}. ${shortName(widget.places[i].name)}',
-                      selected:
-                          widget.places[i].latitude == latitude &&
-                          widget.places[i].longitude == longitude,
+                      selected: isOrigin(widget.places[i]),
                       onTap: () => chooseOrigin(widget.places[i]),
                     ),
                   ),
@@ -277,7 +275,11 @@ class _NearbySectionState extends State<NearbySection> {
             ),
           ),
           const SizedBox(height: 12),
-          results(),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 180),
+            alignment: Alignment.topCenter,
+            child: SizedBox(width: double.infinity, child: results()),
+          ),
         ],
       ],
     );
@@ -285,9 +287,9 @@ class _NearbySectionState extends State<NearbySection> {
 
   Widget results() {
     final duo = context.duo;
-    if (loading) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(vertical: 24),
+    if (loading && !cache.containsKey(category)) {
+      return const SizedBox(
+        height: 96,
         child: Center(child: CircularProgressIndicator()),
       );
     }
@@ -337,7 +339,12 @@ class _NearbySectionState extends State<NearbySection> {
           itemCount: filtered.length,
           separatorBuilder: (context, index) =>
               Divider(height: 2, thickness: 2, color: duo.border),
-          itemBuilder: (_, i) => tile(filtered[i]),
+          itemBuilder: (_, i) => KeyedSubtree(
+            key: ValueKey(
+              '${filtered[i].name}|${filtered[i].latitude}|${filtered[i].longitude}',
+            ),
+            child: tile(filtered[i]),
+          ),
         ),
       ),
     );
@@ -351,7 +358,7 @@ class _NearbySectionState extends State<NearbySection> {
       if (place.detail.isNotEmpty) place.detail,
     ].join(' · ');
     return InkWell(
-      onTap: () => openPlacePage(
+      onTap: () => confirmOpenPlacePage(
         context,
         api: widget.api,
         name: place.name,
@@ -398,9 +405,10 @@ class _NearbySectionState extends State<NearbySection> {
             const SizedBox(width: 8),
             GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onTap: added ? null : () => widget.onAdd(place),
+              onTap: () =>
+                  added ? widget.onRemove(place) : widget.onAdd(place),
               child: Tooltip(
-                message: added ? 'Added' : 'Add as a stop',
+                message: added ? 'Tap to remove from stops' : 'Add as a stop',
                 child: Container(
                   width: 36,
                   height: 36,
