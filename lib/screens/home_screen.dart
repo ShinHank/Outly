@@ -64,6 +64,11 @@ class _HomeScreenState extends State<HomeScreen> {
     authSub = Cloud.instance.authChanges.listen((user) {
       groupsSub?.cancel();
       groupsSub = null;
+      unawaited(
+        store.participants().then((list) {
+          if (mounted) setState(() => people = list);
+        }),
+      );
       if (user == null) {
         if (mounted) setState(() => groups = []);
         return;

@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../models/avatar.dart';
@@ -71,7 +72,11 @@ class _AuthFormState extends State<AuthForm> {
     try {
       await Cloud.instance.signInWithGoogle();
     } catch (e) {
-      if (mounted) setState(() => error = Cloud.friendlyAuthError(e));
+      debugPrint('[Outly] google sign-in failed: $e');
+      final code = e is FirebaseAuthException ? ' (${e.code})' : '';
+      if (mounted) {
+        setState(() => error = '${Cloud.friendlyAuthError(e)}$code');
+      }
     } finally {
       if (mounted) setState(() => busy = false);
     }

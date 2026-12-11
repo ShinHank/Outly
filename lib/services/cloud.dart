@@ -138,6 +138,20 @@ class Cloud {
     await _auth.currentUser?.getIdToken(true);
   }
 
+  static String _googleSetupHint(FirebaseAuthException e) {
+    final text = '${e.code} ${e.message ?? ''}'.toLowerCase();
+    if (text.contains('developer') ||
+        text.contains('sha') ||
+        text.contains('10:') ||
+        text.contains('12500') ||
+        text.contains('web-internal-error')) {
+      return 'Google sign-in could not start. Add this build\'s SHA-1 and '
+          'SHA-256 in Firebase (Project settings > Android app), then '
+          'download google-services.json again. (${e.code})';
+    }
+    return '${e.message ?? 'Google sign-in failed.'} (${e.code})';
+  }
+
   static String friendlyAuthError(Object e) {
     if (e is FriendCodeException) return e.message;
     if (e is FirebaseAuthException) {
@@ -156,6 +170,11 @@ class Cloud {
         'weak-password' => 'Choose a password with at least 6 characters.',
         'network-request-failed' => 'No connection. Check your internet.',
         'too-many-requests' => 'Too many attempts. Try again in a moment.',
+        'user-disabled' => 'This account has been disabled.',
+        'missing-activity-for-provider-sign-in' ||
+        'web-internal-error' ||
+        'internal-error' ||
+        'unknown' => _googleSetupHint(e),
         _ => e.message ?? 'Something went wrong (${e.code}).',
       };
     }

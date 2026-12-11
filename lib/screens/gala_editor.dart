@@ -799,6 +799,7 @@ class _GalaEditorState extends State<GalaEditor> {
     bool me = false,
     String uid = '',
     Color tone = Duo.blue,
+    VoidCallback? onDelete,
   }) =>
       Padding(
         padding: const EdgeInsets.only(bottom: 8),
@@ -818,6 +819,12 @@ class _GalaEditorState extends State<GalaEditor> {
                   ],
                 ),
               ),
+              if (onDelete != null)
+                IconButton(
+                  tooltip: 'Delete',
+                  icon: const Icon(Icons.delete_rounded, color: Duo.red),
+                  onPressed: onDelete,
+                ),
               Icon(
                 on ? Icons.check_circle_rounded : Icons.circle_outlined,
                 color: on ? Duo.green : Colors.grey,
@@ -1114,13 +1121,7 @@ class _GalaEditorState extends State<GalaEditor> {
             const SizedBox(height: 10),
             personRow('$myName (you)', 'Host', true, null, me: true),
             for (final person in peopleList)
-              Dismissible(
-                key: ValueKey('person-${person.id}'),
-                direction: DismissDirection.endToStart,
-                background: const SwipeDeleteBackground(),
-                confirmDismiss: (_) => confirmDeletePerson(person),
-                onDismissed: (_) => deletePerson(person),
-                child: personRow(
+              personRow(
                   person.name.isEmpty ? 'Unnamed' : person.name,
                   person.hasApp
                       ? 'Friend on Outly'
@@ -1136,8 +1137,12 @@ class _GalaEditorState extends State<GalaEditor> {
                   uid: person.uid,
                   tone: Duo.tones[
                       (peopleList.indexOf(person) + 1) % Duo.tones.length],
+                  onDelete: () async {
+                    if (await confirmDeletePerson(person)) {
+                      await deletePerson(person);
+                    }
+                  },
                 ),
-              ),
           ]),
           section('Plan image', [
             ClipRRect(

@@ -246,20 +246,7 @@ class _ParticipantsPageState extends State<ParticipantsPage> {
             delay: Duration(milliseconds: 60 * (i < 6 ? i : 6)),
             child: Padding(
               padding: const EdgeInsets.only(bottom: 10),
-              child: Dismissible(
-                key: ValueKey('people-${person.id}'),
-                direction: DismissDirection.endToStart,
-                background: Padding(
-                  padding: const EdgeInsets.only(bottom: 4),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(20),
-                    child: const SwipeDeleteBackground(),
-                  ),
-                ),
-                confirmDismiss: (_) => confirmRemove(person),
-                onDismissed: (_) => remove(person),
-                child: personCard(context, person, Duo.tones[i % Duo.tones.length]),
-              ),
+              child: personCard(context, person, Duo.tones[i % Duo.tones.length]),
             ),
           ),
       ],
@@ -325,6 +312,14 @@ class _ParticipantsPageState extends State<ParticipantsPage> {
             icon: Icons.edit_rounded,
             color: duo.muted,
             onTap: () => edit(person),
+          ),
+          DuoIconButton(
+            tooltip: 'Delete',
+            icon: Icons.delete_rounded,
+            color: Duo.red,
+            onTap: () async {
+              if (await confirmRemove(person)) await remove(person);
+            },
           ),
         ],
       ),
