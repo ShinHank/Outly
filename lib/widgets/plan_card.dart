@@ -372,11 +372,13 @@ class PlanCard extends StatelessWidget {
               Positioned(
                 right: -44,
                 bottom: -34,
-                child: Icon(
-                  Icons.explore_rounded,
-                  size: 210,
-                  color: Colors.white.withAlpha(22),
-                ),
+                child: Opacity(
+ opacity: 0.12,
+ child: ClipRRect(
+ borderRadius: BorderRadius.circular(105),
+ child: Image.asset('assets/logo.png', width: 210, height: 210),
+),
+),
               ),
               Padding(
                 padding: const EdgeInsets.all(_padding),
@@ -386,11 +388,10 @@ class PlanCard extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        const Icon(
-                          Icons.explore_rounded,
-                          color: Colors.white,
-                          size: 22,
-                        ),
+                        ClipRRect(
+ borderRadius: BorderRadius.circular(7),
+ child: Image.asset('assets/logo.png', width: 26, height: 26),
+),
                         const SizedBox(width: 8),
                         const Text(
                           'OUTLY',

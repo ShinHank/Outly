@@ -296,15 +296,10 @@ class _HomeScreenState extends State<HomeScreen> {
               lipColor: duoShade(accent, 0.14),
               radius: 12,
               depth: 3,
-              child: const SizedBox(
-                width: 36,
-                height: 36,
-                child: Icon(
-                  Icons.explore_rounded,
-                  color: Colors.white,
-                  size: 23,
-                ),
-              ),
+              child: ClipRRect(
+ borderRadius: BorderRadius.circular(10),
+ child: Image.asset('assets/logo.png', width: 36, height: 36),
+),
             ),
             const SizedBox(width: 10),
             Text(
@@ -800,11 +795,10 @@ class _HomeScreenState extends State<HomeScreen> {
               color: Colors.white.withValues(alpha: 0.22),
               shape: BoxShape.circle,
             ),
-            child: const Icon(
-              Icons.explore_rounded,
-              color: Colors.white,
-              size: 32,
-            ),
+            child: ClipRRect(
+ borderRadius: BorderRadius.circular(26),
+ child: Image.asset('assets/logo.png', width: 52, height: 52),
+),
           ),
         ),
       ),

@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:gal/gal.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../core/capture.dart';
@@ -18,6 +19,8 @@ import '../services/api_service.dart';
 import '../services/local_store.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
+import '../widgets/duo.dart';
+import '../widgets/duo_date_picker.dart';
 import '../widgets/nearby_section.dart';
 import '../services/people.dart';
 import '../widgets/add_people_sheet.dart';
@@ -221,12 +224,11 @@ class _GalaEditorState extends State<GalaEditor> {
   Future<void> pickDates() async {
     final start = DateTime(date.year, date.month, date.day);
     final end = endDate == null || endDate!.isBefore(start) ? start : endDate!;
-    final picked = await showDateRangePicker(
-      context: context,
-      firstDate: DateTime.now().subtract(const Duration(days: 365)),
-      lastDate: DateTime.now().add(const Duration(days: 730)),
-      initialDateRange: DateTimeRange(start: start, end: end),
-      helpText: 'Pick the dates. Tap one day twice for a single-day outing.',
+    final picked = await showDuoDateRange(
+      context,
+      initial: DateTimeRange(start: start, end: end),
+      first: DateTime.now().subtract(const Duration(days: 365)),
+      last: DateTime.now().add(const Duration(days: 730)),
     );
     if (picked == null) return;
     final oldStart = date;
@@ -746,34 +748,92 @@ class _GalaEditorState extends State<GalaEditor> {
   // ----- Build -----
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) {
+    final base = Theme.of(context);
+    final duo = context.duo;
+    OutlineInputBorder edge(Color color) => OutlineInputBorder(
+      borderRadius: BorderRadius.circular(16),
+      borderSide: BorderSide(color: color, width: 2),
+    );
+    return Theme(
+      data: base.copyWith(
+        textTheme: GoogleFonts.nunitoTextTheme(base.textTheme),
+        inputDecorationTheme: base.inputDecorationTheme.copyWith(
+          filled: true,
+          fillColor: duo.dark ? duo.card : const Color(0xFFF7F7F7),
+          border: edge(duo.border),
+          enabledBorder: edge(duo.border),
+          focusedBorder: edge(context.brandColor),
+        ),
+        cardTheme: base.cardTheme.copyWith(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+            side: BorderSide(color: duo.border, width: 2),
+          ),
+        ),
+        filledButtonTheme: FilledButtonThemeData(
+          style: FilledButton.styleFrom(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+            textStyle: duoText(size: 15, weight: FontWeight.w900),
+          ),
+        ),
+      ),
+      child: Builder(builder: editor),
+    );
+  }
+
+  Widget personRow(String name, String note, bool on, VoidCallback? onTap) =>
+      Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: DuoCard(
+          onTap: onTap,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(name, style: duoText(size: 16, weight: FontWeight.w900)),
+                    Text(note, style: duoText(size: 13)),
+                  ],
+                ),
+              ),
+              Icon(
+                on ? Icons.check_circle_rounded : Icons.circle_outlined,
+                color: on ? Duo.green : Colors.grey,
+                size: 28,
+              ),
+            ],
+          ),
+        ),
+      );
+
+  Widget editor(BuildContext context) => Scaffold(
     appBar: AppBar(
       title: Text(widget.gala == null ? 'New gala' : 'Edit gala'),
       actions: [
         Padding(
           padding: const EdgeInsets.only(right: 12),
-          child: FilledButton(
-            onPressed: saving ? null : save,
-            style: FilledButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+          child: Center(
+            child: DuoButton(
+              label: saving ? 'Saving' : 'Save',
+              dense: true,
+              onPressed: () {
+                if (!saving) save();
+              },
             ),
-            child: saving
-                ? SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: context.onBrand,
-                    ),
-                  )
-                : const Text('Save'),
           ),
         ),
       ],
     ),
     // A plain scroll view (not a lazy ListView) keeps the plan card built
     // at all times, so it can always be captured for the thumbnail.
-    body: SingleChildScrollView(
+    body: SafeArea(
+      top: false,
+      child: SingleChildScrollView(
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 40),
       child: Column(
@@ -803,15 +863,20 @@ class _GalaEditorState extends State<GalaEditor> {
               ),
             ),
             const SizedBox(height: 12),
-            DropdownButtonFormField<String>(
-              initialValue: status,
-              decoration: const InputDecoration(labelText: 'Status'),
-              items: galaStatuses
-                  .map(
-                    (item) => DropdownMenuItem(value: item, child: Text(item)),
-                  )
-                  .toList(),
-              onChanged: (value) => setState(() => status = value ?? status),
+            Row(
+              children: [
+                for (final item in galaStatuses)
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 3),
+                      child: DuoChoice(
+                        label: item,
+                        selected: status == item,
+                        onTap: () => setState(() => status = item),
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ]),
           section('Type of outing', [
@@ -820,10 +885,11 @@ class _GalaEditorState extends State<GalaEditor> {
               runSpacing: 8,
               children: [
                 ...suggestedTags.map(
-                  (tag) => FilterChip(
-                    label: Text(tag),
+                  (tag) => DuoChoice(
+                    label: tag,
+                    dense: true,
                     selected: hasTag(tag),
-                    onSelected: (_) => toggleTag(tag),
+                    onTap: () => toggleTag(tag),
                   ),
                 ),
                 ...tags
@@ -833,11 +899,11 @@ class _GalaEditorState extends State<GalaEditor> {
                       ),
                     )
                     .map(
-                      (tag) => InputChip(
-                        label: Text(tag),
+                      (tag) => DuoChoice(
+                        label: '$tag  ✕',
+                        dense: true,
                         selected: true,
-                        showCheckmark: false,
-                        onDeleted: () => setState(() => tags.remove(tag)),
+                        onTap: () => setState(() => tags.remove(tag)),
                       ),
                     ),
               ],
@@ -988,10 +1054,12 @@ class _GalaEditorState extends State<GalaEditor> {
                 ),
               ),
             const SizedBox(height: 10),
-            OutlinedButton.icon(
+            DuoButton(
+              label: 'Pin on map',
+              icon: Icons.pin_drop_rounded,
+              kind: DuoButtonKind.secondary,
+              expand: true,
               onPressed: openPinMap,
-              icon: const Icon(Icons.pin_drop_outlined),
-              label: const Text('Pin a location on the map'),
             ),
             if (busy) const LinearProgressIndicator(),
           ]),
@@ -1030,34 +1098,15 @@ class _GalaEditorState extends State<GalaEditor> {
             ),
           ]),
           section('Participants', [
-            Row(
-              children: [
-                Expanded(
-                  child: HintText(
-                    peopleList.isEmpty
-                        ? 'No participants yet. Add a friend or type a name.'
-                        : 'Select participants or add new ones:',
-                  ),
-                ),
-                TextButton.icon(
-                  onPressed: addParticipantDirectly,
-                  icon: const Icon(Icons.person_add_alt_1, size: 18),
-                  label: const Text('Add participants'),
-                  style: TextButton.styleFrom(
-                    foregroundColor: context.brandColor,
-                    textStyle: const TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                ),
-              ],
+            DuoButton(
+              label: 'Add participants',
+              icon: Icons.person_add_alt_1_rounded,
+              kind: DuoButtonKind.secondary,
+              expand: true,
+              onPressed: addParticipantDirectly,
             ),
-            const SizedBox(height: 6),
-            CheckboxListTile(
-              contentPadding: EdgeInsets.zero,
-              value: true,
-              onChanged: null,
-              title: Text('$myName (you)'),
-              subtitle: const Text('Host'),
-            ),
+            const SizedBox(height: 10),
+            personRow('$myName (you)', 'Host', true, null),
             for (final person in peopleList)
               Dismissible(
                 key: ValueKey('person-${person.id}'),
@@ -1065,17 +1114,18 @@ class _GalaEditorState extends State<GalaEditor> {
                 background: const SwipeDeleteBackground(),
                 confirmDismiss: (_) => confirmDeletePerson(person),
                 onDismissed: (_) => deletePerson(person),
-                child: CheckboxListTile(
-                  contentPadding: EdgeInsets.zero,
-                  value: selected.contains(person.id),
-                  title: Text(person.name.isEmpty ? 'Unnamed' : person.name),
-                  subtitle: person.hasApp
-                      ? const Text('Friend on Outly')
-                      : (person.email.isEmpty ? const Text('Not on Outly') : Text(person.email)),
-                  onChanged: (value) => setState(
-                    () => value == true
-                        ? selected.add(person.id)
-                        : selected.remove(person.id),
+                child: personRow(
+                  person.name.isEmpty ? 'Unnamed' : person.name,
+                  person.hasApp
+                      ? 'Friend on Outly'
+                      : (person.email.trim().length > 1
+                            ? person.email
+                            : 'Not on Outly'),
+                  selected.contains(person.id),
+                  () => setState(
+                    () => selected.contains(person.id)
+                        ? selected.remove(person.id)
+                        : selected.add(person.id),
                   ),
                 ),
               ),
@@ -1128,6 +1178,7 @@ class _GalaEditorState extends State<GalaEditor> {
           ]),
         ],
       ),
+    ),
     ),
   );
 
