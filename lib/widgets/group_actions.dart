@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/cloud_models.dart';
 import '../services/cloud.dart';
 import '../theme/app_theme.dart';
+import 'duo.dart';
 
 /// Two big tiles at the top of a gala: Group chat and Live tracker.
 /// These are the heart of an outing, so they sit above everything else.
@@ -105,34 +106,48 @@ class _Tile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = filled ? context.onBrand : context.brandColor;
-    return Material(
-      color: filled ? context.brandColor : context.soft,
-      borderRadius: BorderRadius.circular(20),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(20),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(icon, size: 30, color: fg),
-              const SizedBox(height: 12),
-              Text(
-                title,
-                style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17, color: fg),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                subtitle,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 12.5, color: fg.withAlpha(215)),
-              ),
-            ],
+    final accent = context.accent;
+    final duo = context.duo;
+    final fg = filled ? Colors.white : accent;
+    return DuoSurface(
+      color: filled ? accent : duo.card,
+      borderColor: filled ? accent : duo.border,
+      lipColor: filled ? duoShade(accent, 0.14) : duo.border,
+      radius: 20,
+      depth: 4,
+      padding: const EdgeInsets.all(16),
+      onTap: onTap,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: filled
+                  ? Colors.white.withValues(alpha: 0.22)
+                  : accent.withValues(alpha: 0.14),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(icon, size: 24, color: fg),
           ),
-        ),
+          const SizedBox(height: 12),
+          Text(
+            title,
+            style: duoText(size: 17, weight: FontWeight.w900, color: fg),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            subtitle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: duoText(
+              size: 13,
+              weight: FontWeight.w700,
+              color: filled ? Colors.white.withValues(alpha: 0.88) : duo.muted,
+            ),
+          ),
+        ],
       ),
     );
   }
