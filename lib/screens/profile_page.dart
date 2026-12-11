@@ -12,6 +12,7 @@ import '../theme/app_theme.dart';
 import '../widgets/auth_form.dart';
 import '../widgets/common.dart';
 import '../widgets/duo.dart';
+import '../widgets/mascot.dart';
 
 /// Profile tab: sign in, your profile, stats, your friend code.
 class ProfilePage extends StatelessWidget {
@@ -343,7 +344,8 @@ class _Stats extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      _label(context, 'STATISTICS'),
+      // The mascot stands on the stats row, on the right of the label.
+      MascotPerch(label: _label(context, 'STATISTICS')),
       Row(
         children: [
           tile(

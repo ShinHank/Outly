@@ -12,6 +12,7 @@ import '../core/capture.dart';
 import '../core/constants.dart';
 import '../core/format.dart';
 import '../core/links.dart';
+import '../core/mascot_tips.dart';
 import '../core/route_planner.dart';
 import '../core/schedule.dart';
 import '../models/expense.dart';
@@ -27,6 +28,7 @@ import '../widgets/duo.dart';
 import '../services/people.dart';
 import '../widgets/expense_dialog.dart';
 import '../widgets/group_actions.dart';
+import '../widgets/mascot.dart';
 import '../widgets/plan_card.dart';
 import 'gala_editor.dart';
 import 'group_page.dart';
@@ -298,27 +300,37 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
             block(
               'Plan image',
               [
-                DuoSurface(
-                  radius: 22,
-                  depth: 4,
-                  child: RepaintBoundary(
-                    key: planKey,
-                    child: PlanCard(
-                      name: gala.name,
-                      date: gala.date,
-                      endDate: gala.endDate,
-                      guests: [
-                        for (final person in invited)
-                          if (person.name.trim().isNotEmpty) person.name.trim(),
-                      ],
-                      locations: gala.places,
-                      tags: gala.tags,
-                      plan: gala.plan,
-                      weatherText: liveWeather?.summary ?? gala.weather,
-                      weatherCode: liveWeather?.code ?? gala.weatherCode,
-                      background: gala.planColor,
-                      style: gala.planStyle,
-                      status: gala.status,
+                // The mascot peeks over the card's edge. He is outside the
+                // RepaintBoundary below, so he is never part of the shared or
+                // saved plan image.
+                MascotPeek(
+                  tip: galaTip(
+                    start: gala.startDay,
+                    last: gala.lastDay,
+                    weatherCode: liveWeather?.code ?? gala.weatherCode,
+                  ),
+                  child: DuoSurface(
+                    radius: 22,
+                    depth: 4,
+                    child: RepaintBoundary(
+                      key: planKey,
+                      child: PlanCard(
+                        name: gala.name,
+                        date: gala.date,
+                        endDate: gala.endDate,
+                        guests: [
+                          for (final person in invited)
+                            if (person.name.trim().isNotEmpty) person.name.trim(),
+                        ],
+                        locations: gala.places,
+                        tags: gala.tags,
+                        plan: gala.plan,
+                        weatherText: liveWeather?.summary ?? gala.weather,
+                        weatherCode: liveWeather?.code ?? gala.weatherCode,
+                        background: gala.planColor,
+                        style: gala.planStyle,
+                        status: gala.status,
+                      ),
                     ),
                   ),
                 ),

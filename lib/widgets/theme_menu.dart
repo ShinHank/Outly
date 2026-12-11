@@ -107,6 +107,15 @@ class _ThemeSheetState extends State<_ThemeSheet> {
                 style: TextStyle(fontWeight: FontWeight.w700),
               ),
             ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: settings.showMascot,
+              onChanged: themeController.setShowMascot,
+              title: const Text(
+                'Show mascot',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
             const SizedBox(height: 10),
             Text('Accent colour', style: _label(context)),
             const SizedBox(height: 12),

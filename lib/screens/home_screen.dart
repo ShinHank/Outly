@@ -16,8 +16,10 @@ import '../services/local_store.dart';
 import '../services/reminders.dart';
 import '../services/sfx.dart';
 import '../theme/app_theme.dart';
+import '../theme/theme_controller.dart';
 import '../widgets/friend_requests.dart';
 import '../widgets/duo.dart';
+import '../widgets/mascot.dart';
 import '../widgets/shared_section.dart';
 import '../widgets/theme_menu.dart';
 import 'calendar_page.dart';
@@ -196,9 +198,20 @@ class _HomeScreenState extends State<HomeScreen> {
       final saved = await saveGala(result);
       if (saved && mounted) {
         if (gala == null) {
-          // A brand new gala: celebrate.
+          // A brand new gala: celebrate. With the mascot on, he hops above a
+          // "Gala saved!" card and the confetti lands on top of it.
           Sfx.instance.play(Sound.success);
-          showDuoConfetti(context);
+          if (themeController.value.showMascot) {
+            unawaited(
+              showMascotCelebration(
+                context,
+                title: 'Gala saved!',
+                subtitle: 'Your crew can see it now',
+              ),
+            );
+          } else {
+            showDuoConfetti(context);
+          }
         } else {
           Sfx.instance.play(Sound.select);
         }
@@ -274,12 +287,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final duo = context.duo;
-    if (loading) {
-      return Scaffold(
-        backgroundColor: duo.bg,
-        body: Center(child: CircularProgressIndicator(color: context.accent)),
-      );
-    }
+    if (loading) return const OutlySplash();
     final accent = context.accent;
     return Scaffold(
       backgroundColor: duo.bg,
@@ -625,20 +633,20 @@ class _HomeScreenState extends State<HomeScreen> {
     required IconData icon,
     required String title,
     required String body,
+    String? mascotSays,
   }) {
     final duo = context.duo;
+    final badge = DuoBob(
+      child: DuoIconBadge(icon: icon, color: context.brandColor, size: 96),
+    );
     return DuoEntrance(
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 12),
         child: Column(
           children: [
-            DuoBob(
-              child: DuoIconBadge(
-                icon: icon,
-                color: context.brandColor,
-                size: 96,
-              ),
-            ),
+            mascotSays == null
+                ? badge
+                : MascotEmptyState(says: mascotSays, fallback: badge),
             const SizedBox(height: 18),
             Text(
               title,
@@ -689,6 +697,7 @@ class _HomeScreenState extends State<HomeScreen> {
     body: noGalasAtAll
         ? 'Add a date, location, plan and people. We will suggest local shops and eateries nearby.'
         : 'Try another filter.',
+    mascotSays: noGalasAtAll ? 'Where to?' : null,
   );
 
   // ------------------------------------------------------------------ hero
