@@ -3,7 +3,8 @@ import 'package:flutter/material.dart';
 
 import '../models/cloud_models.dart';
 import '../services/cloud.dart';
-import 'pop.dart';
+import '../services/sfx.dart';
+import 'duo.dart';
 
 /// Pending gala invitations (answer them right here). Galas other people
 /// shared with you are listed in the "Shared with you" tab on the home screen.
@@ -42,6 +43,11 @@ class _InvitationsState extends State<_Invitations> {
   /// [rsvp] is going, deciding or pass.
   Future<void> answer(GroupInvite invite, String rsvp) async {
     final messenger = ScaffoldMessenger.of(context);
+    Sfx.instance.play(switch (rsvp) {
+      'going' => Sound.success,
+      'pass' => Sound.remove,
+      _ => Sound.select,
+    });
     try {
       if (rsvp == 'pass') {
         await Cloud.instance.declineInvite(invite);
@@ -61,7 +67,9 @@ class _InvitationsState extends State<_Invitations> {
         );
       }
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(Cloud.friendlyAuthError(e))));
+      messenger.showSnackBar(
+        SnackBar(content: Text(Cloud.friendlyAuthError(e))),
+      );
     }
   }
 
@@ -71,92 +79,146 @@ class _InvitationsState extends State<_Invitations> {
     builder: (context, snap) {
       final list = snap.data ?? const <GroupInvite>[];
       if (list.isEmpty) return const SizedBox.shrink();
+      final duo = context.duo;
       return Padding(
-        padding: const EdgeInsets.only(top: 22),
+        padding: const EdgeInsets.only(top: 24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
                 Text(
-                  'Invitations',
-                  style: popDisplay(
-                    size: 24,
-                    color: Theme.of(context).colorScheme.onSurface,
+                  'INVITATIONS',
+                  style: duoText(
+                    size: 13,
+                    weight: FontWeight.w900,
+                    color: duo.muted,
+                    letterSpacing: 1.2,
                   ),
                 ),
                 const SizedBox(width: 8),
-                Transform.rotate(
-                  angle: -0.2,
-                  child: const Icon(
-                    Icons.mail_rounded,
-                    color: PopColors.sun,
-                    size: 24,
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 1,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Duo.orange,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    '${list.length}',
+                    style: duoText(
+                      size: 12,
+                      weight: FontWeight.w900,
+                      color: Colors.white,
+                    ),
                   ),
                 ),
               ],
             ),
             const SizedBox(height: 12),
-            for (final invite in list)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: PopBox(
-                  color: PopColors.lilac,
-                  radius: 26,
-                  padding: const EdgeInsets.all(16),
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          invite.galaName,
-                          style: popDisplay(size: 20, height: 1.1),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          '${invite.invitedByName.isEmpty ? 'Someone' : invite.invitedByName} '
-                          'invited you · ${roleLabels[invite.role] ?? invite.role}',
-                          style: popBody(size: 13.5),
-                        ),
-                        const SizedBox(height: 12),
-                        Wrap(
-                          spacing: 10,
-                          runSpacing: 4,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            PopButton(
-                              label: "I'm going",
-                              icon: Icons.check_rounded,
-                              dense: true,
-                              onPressed: () => answer(invite, 'going'),
-                            ),
-                            PopButton(
-                              label: 'Deciding',
-                              color: Colors.white,
-                              dense: true,
-                              onPressed: () => answer(invite, 'deciding'),
-                            ),
-                            GestureDetector(
-                              behavior: HitTestBehavior.opaque,
-                              onTap: () => answer(invite, 'pass'),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 10,
+            for (var i = 0; i < list.length; i++)
+              DuoEntrance(
+                key: ValueKey('invite-${list[i].id}'),
+                delay: Duration(milliseconds: 60 * i),
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: DuoCard(
+                    padding: const EdgeInsets.all(16),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              const DuoIconBadge(
+                                icon: Icons.mail_rounded,
+                                color: Duo.purpleDeep,
+                                size: 38,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      list[i].galaName,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: duoText(
+                                        size: 18,
+                                        weight: FontWeight.w900,
+                                        color: duo.text,
+                                        height: 1.15,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      '${list[i].invitedByName.isEmpty ? 'Someone' : list[i].invitedByName} '
+                                      'invited you · ${roleLabels[list[i].role] ?? list[i].role}',
+                                      style: duoText(
+                                        size: 13.5,
+                                        weight: FontWeight.w700,
+                                        color: duo.muted,
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                                child: Text(
-                                  'Pass',
-                                  style: popDisplay(
-                                    size: 15,
-                                    color: PopColors.ink,
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 14),
+                          Row(
+                            children: [
+                              Expanded(
+                                flex: 5,
+                                child: DuoButton(
+                                  label: "I'm going",
+                                  icon: Icons.check_rounded,
+                                  dense: true,
+                                  expand: true,
+                                  sound: null,
+                                  onPressed: () => answer(list[i], 'going'),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                flex: 4,
+                                child: DuoButton(
+                                  label: 'Deciding',
+                                  kind: DuoButtonKind.secondary,
+                                  dense: true,
+                                  expand: true,
+                                  sound: null,
+                                  onPressed: () => answer(list[i], 'deciding'),
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: () => answer(list[i], 'pass'),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 12,
+                                  ),
+                                  child: Text(
+                                    'PASS',
+                                    style: duoText(
+                                      size: 13.5,
+                                      weight: FontWeight.w900,
+                                      color: Duo.red,
+                                      letterSpacing: 0.8,
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
-                          ],
-                        ),
-                      ],
+                            ],
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
