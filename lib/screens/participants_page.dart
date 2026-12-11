@@ -300,14 +300,25 @@ class _ParticipantsPageState extends State<ParticipantsPage> {
               children: [
                 Text(
                   person.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: duoText(size: 17, weight: FontWeight.w900, color: duo.text),
                 ),
                 const SizedBox(height: 4),
                 if (person.hasApp)
-                  const DuoTag('Friend on Outly', color: Duo.green)
+                  // Scales down instead of overflowing on narrow screens.
+                  const Align(
+                    alignment: Alignment.centerLeft,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: DuoTag('Friend on Outly', color: Duo.green),
+                    ),
+                  )
                 else
                   Text(
                     email.length > 1 ? email : 'Not on Outly',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: duoText(size: 14, color: duo.muted),
                   ),
               ],

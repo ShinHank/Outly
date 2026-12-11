@@ -5,6 +5,7 @@ import 'package:flutter/services.dart' show rootBundle;
 
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
+import '../widgets/duo.dart';
 
 /// Tourism recovery insights for SDG 8 (decent work and economic growth).
 ///
@@ -37,7 +38,12 @@ class _InsightsScreenState extends State<InsightsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Travel insights')),
+      appBar: AppBar(
+        title: Text(
+          'Travel insights',
+          style: duoText(size: 20, weight: FontWeight.w900),
+        ),
+      ),
       body: FutureBuilder<Map<String, dynamic>?>(
         future: insights,
         builder: (context, snapshot) {
@@ -135,82 +141,99 @@ class _InsightsScreenState extends State<InsightsScreen> {
     final notes = strings(data['notes']);
     final source = data['source']?.toString() ?? '';
 
+    final accent = context.accent;
+    final duo = context.duo;
+    final maxYear = maxOf(yearPct.values, 100);
+    final maxCountry = maxOf(countries.map((e) => e.value), 100);
+    final maxMarket = maxOf(markets.map((e) => e.value), 1);
+
+    Widget caption(String text) => Padding(
+      padding: const EdgeInsets.only(top: 10, left: 2),
+      child: Text(
+        text,
+        style: duoText(size: 13, weight: FontWeight.w700, color: duo.muted),
+      ),
+    );
+
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 40),
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 48),
       children: [
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(18),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  data['title']?.toString() ?? 'Travel insights',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w900,
-                    fontSize: 22,
-                    height: 1.15,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  'SDG 8 · Decent work and economic growth. Tourism supports '
-                  'jobs and local businesses, so how much it has recovered '
-                  'matters.',
-                  style: TextStyle(color: context.muted, height: 1.4),
-                ),
-              ],
-            ),
-          ),
-        ),
+        hero(context, data['title']?.toString() ?? 'Travel insights'),
         if (latestPct != null)
           Padding(
-            padding: const EdgeInsets.only(top: 14),
-            child: Card(
-              child: Padding(
-                padding: const EdgeInsets.all(18),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '$name in $latestYear',
-                      style: TextStyle(
-                        color: context.muted,
-                        fontWeight: FontWeight.w700,
-                      ),
+            padding: const EdgeInsets.only(top: 18),
+            child: DuoCard(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '$name in $latestYear',
+                    style: duoText(
+                      size: 15,
+                      weight: FontWeight.w800,
+                      color: duo.muted,
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '${latestPct.toStringAsFixed(1)}%',
-                      style: TextStyle(
-                        color: context.brandColor,
-                        fontWeight: FontWeight.w900,
-                        fontSize: 44,
-                        height: 1.0,
-                      ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${latestPct.toStringAsFixed(1)}%',
+                    style: duoText(
+                      size: 56,
+                      weight: FontWeight.w900,
+                      color: accent,
+                      height: 1.05,
                     ),
-                    const SizedBox(height: 6),
-                    Text(
-                      [
-                        'of the visitor arrivals it had in $baseYear.',
+                  ),
+                  const SizedBox(height: 10),
+                  progressBar(
+                    context,
+                    (latestPct / 100).clamp(0.0, 1.0).toDouble(),
+                    accent,
+                    height: 16,
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    'of the visitor arrivals it had in $baseYear.',
+                    style: duoText(
+                      size: 16,
+                      weight: FontWeight.w700,
+                      color: duo.text,
+                      height: 1.35,
+                    ),
+                  ),
+                  if ((fewer != null && fewer > 0) || aseanLatest != null) ...[
+                    const SizedBox(height: 14),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
                         if (fewer != null && fewer > 0)
-                          'That is about ${(fewer / 1e6).toStringAsFixed(1)} '
-                              'million fewer visitors.',
+                          DuoTag(
+                            '${(fewer / 1e6).toStringAsFixed(1)}M fewer visitors',
+                            color: Duo.orange,
+                            icon: Icons.trending_down_rounded,
+                          ),
                         if (aseanLatest != null)
-                          'ASEAN overall is at ${aseanLatest.toStringAsFixed(1)}%.',
-                      ].join(' '),
-                      style: const TextStyle(height: 1.4),
+                          DuoTag(
+                            'ASEAN ${aseanLatest.toStringAsFixed(1)}%',
+                            color: accent,
+                            icon: Icons.public_rounded,
+                          ),
+                      ],
                     ),
                   ],
-                ),
+                ],
               ),
             ),
           ),
         if (yearPct.isNotEmpty)
-          section('Collapse and recovery', [
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+          block(
+            context,
+            'Collapse and recovery',
+            [
+              DuoCard(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
                 child: Column(
                   children: [
                     for (final entry in yearPct.entries)
@@ -218,27 +241,29 @@ class _InsightsScreenState extends State<InsightsScreen> {
                         context,
                         entry.key,
                         entry.value,
-                        maxOf(yearPct.values, 100),
+                        maxYear,
                         highlight: entry.key == latestYear,
                         valueText: '${entry.value.toStringAsFixed(1)}%',
-                        labelWidth: 44,
+                        labelWidth: 46,
                       ),
                   ],
                 ),
               ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'Share of $baseYear visitor arrivals, by year.'
-              '${troughYear != null && troughPct != null ? ' The low point was ${troughPct.toStringAsFixed(1)}% in $troughYear.' : ''}',
-              style: TextStyle(color: context.muted, fontSize: 12),
-            ),
-          ], icon: Icons.show_chart),
+              caption(
+                'Share of $baseYear visitor arrivals, by year.'
+                '${troughYear != null && troughPct != null ? ' The low point was ${troughPct.toStringAsFixed(1)}% in $troughYear.' : ''}',
+              ),
+            ],
+            icon: Icons.show_chart_rounded,
+            color: Duo.orange,
+          ),
         if (countries.isNotEmpty)
-          section('How ASEAN countries compare', [
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+          block(
+            context,
+            'How ASEAN countries compare',
+            [
+              DuoCard(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
                 child: Column(
                   children: [
                     for (final entry in countries)
@@ -246,7 +271,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
                         context,
                         entry.key,
                         entry.value,
-                        maxOf(countries.map((e) => e.value), 100),
+                        maxCountry,
                         highlight: entry.key == name,
                         valueText: '${entry.value.toStringAsFixed(0)}%',
                         labelWidth: 112,
@@ -254,58 +279,246 @@ class _InsightsScreenState extends State<InsightsScreen> {
                   ],
                 ),
               ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'Visitor arrivals in $latestYear as a share of $baseYear.'
-              '${rank != null && rankOf != null ? ' $name ranks $rank of $rankOf.' : ''}',
-              style: TextStyle(color: context.muted, fontSize: 12),
-            ),
-          ], icon: Icons.public),
+              caption(
+                'Visitor arrivals in $latestYear as a share of $baseYear.'
+                '${rank != null && rankOf != null ? ' $name ranks $rank of $rankOf.' : ''}',
+              ),
+            ],
+            icon: Icons.public_rounded,
+            color: Duo.purple,
+          ),
         if (markets.isNotEmpty)
-          section(
+          block(
+            context,
             marketYear == null
                 ? 'Where visitors come from'
                 : 'Where visitors come from, $marketYear',
             [
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                  child: Column(
-                    children: [
-                      for (final entry in markets)
-                        barRow(
-                          context,
-                          entry.key,
-                          entry.value,
-                          maxOf(markets.map((e) => e.value), 1),
-                          highlight: false,
-                          valueText: '${entry.value.toStringAsFixed(1)}%',
-                          labelWidth: 112,
-                        ),
-                    ],
-                  ),
+              DuoCard(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+                child: Column(
+                  children: [
+                    for (var i = 0; i < markets.length; i++)
+                      barRow(
+                        context,
+                        markets[i].key,
+                        markets[i].value,
+                        maxMarket,
+                        highlight: false,
+                        valueText: '${markets[i].value.toStringAsFixed(1)}%',
+                        labelWidth: 112,
+                        color: Duo.tones[i % Duo.tones.length],
+                      ),
+                  ],
                 ),
               ),
             ],
-            icon: Icons.flight_land_outlined,
+            icon: Icons.flight_land_rounded,
+            color: Duo.blue,
           ),
-        section('What this means for your outing', [
-          const MessageCard(
-            'Tourism has not fully returned, and many jobs and small '
-            'businesses depend on it. Choosing local shops and eateries '
-            'as stops on your outing keeps income in the community.',
-          ),
-        ], icon: Icons.lightbulb_outline),
-        const SizedBox(height: 20),
+        block(
+          context,
+          'What this means for your outing',
+          [
+            DuoCard(
+              padding: const EdgeInsets.all(18),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const DuoIconBadge(
+                    icon: Icons.storefront_rounded,
+                    color: Duo.green,
+                    size: 46,
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Text(
+                      'Tourism has not fully returned, and many jobs and '
+                      'small businesses depend on it. Choosing local shops '
+                      'and eateries as stops on your outing keeps income in '
+                      'the community.',
+                      style: duoText(
+                        size: 15.5,
+                        weight: FontWeight.w600,
+                        color: duo.text,
+                        height: 1.45,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          icon: Icons.lightbulb_rounded,
+          color: Duo.yellow,
+        ),
+        const SizedBox(height: 24),
         if (source.isNotEmpty || notes.isNotEmpty)
           Text(
             [if (source.isNotEmpty) 'Source: $source', ...notes].join('\n'),
-            style: TextStyle(color: context.muted, fontSize: 12, height: 1.4),
+            style: duoText(
+              size: 12.5,
+              weight: FontWeight.w600,
+              color: duo.muted,
+              height: 1.4,
+            ),
           ),
       ],
     );
   }
+
+  /// Top card: accent surface with an SDG 8 badge, like the home screen hero.
+  Widget hero(BuildContext context, String title) {
+    final accent = context.accent;
+    return DuoSurface(
+      color: accent,
+      borderColor: accent,
+      lipColor: duoShade(accent, 0.14),
+      radius: 24,
+      depth: 6,
+      child: Stack(
+        children: [
+          Positioned(
+            right: -34,
+            top: -34,
+            child: Container(
+              width: 130,
+              height: 130,
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.12),
+                shape: BoxShape.circle,
+              ),
+            ),
+          ),
+          Positioned(
+            left: -26,
+            bottom: -46,
+            child: Container(
+              width: 110,
+              height: 110,
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: 0.07),
+                shape: BoxShape.circle,
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(20),
+            child: SizedBox(
+              width: double.infinity,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(30),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.trending_up_rounded, size: 16, color: accent),
+                        const SizedBox(width: 6),
+                        Text(
+                          'SDG 8',
+                          style: duoText(
+                            size: 12,
+                            weight: FontWeight.w900,
+                            color: accent,
+                            letterSpacing: 1.2,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    title,
+                    style: duoText(
+                      size: 28,
+                      weight: FontWeight.w900,
+                      color: Colors.white,
+                      height: 1.08,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Decent work and economic growth. Tourism supports jobs '
+                    'and local businesses, so how much it has recovered '
+                    'matters.',
+                    style: duoText(
+                      size: 15,
+                      weight: FontWeight.w700,
+                      color: Colors.white.withValues(alpha: 0.92),
+                      height: 1.35,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// A titled block with a coloured icon badge.
+  Widget block(
+    BuildContext context,
+    String title,
+    List<Widget> children, {
+    required IconData icon,
+    required Color color,
+  }) => Padding(
+    padding: const EdgeInsets.only(top: 30),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            DuoIconBadge(icon: icon, color: color, size: 36),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                title,
+                style: duoText(
+                  size: 20,
+                  weight: FontWeight.w900,
+                  color: context.duo.text,
+                  height: 1.15,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        ...children,
+      ],
+    ),
+  );
+
+  /// Chunky rounded progress track.
+  Widget progressBar(
+    BuildContext context,
+    double fraction,
+    Color color, {
+    double height = 14,
+  }) => ClipRRect(
+    borderRadius: BorderRadius.circular(height / 2),
+    child: Container(
+      height: height,
+      color: context.duo.border,
+      alignment: Alignment.centerLeft,
+      child: FractionallySizedBox(
+        widthFactor: fraction,
+        child: Container(color: color),
+      ),
+    ),
+  );
 
   Widget barRow(
     BuildContext context,
@@ -315,13 +528,14 @@ class _InsightsScreenState extends State<InsightsScreen> {
     required bool highlight,
     required String valueText,
     required double labelWidth,
+    Color? color,
   }) {
-    final color = highlight
-        ? context.brandColor
-        : context.brandColor.withAlpha(90);
+    final duo = context.duo;
+    final accent = context.accent;
+    final fill = color ?? (highlight ? accent : accent.withValues(alpha: 0.4));
     final fraction = max <= 0 ? 0.0 : (value / max).clamp(0.0, 1.0).toDouble();
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.symmetric(vertical: 7),
       child: Row(
         children: [
           SizedBox(
@@ -330,33 +544,32 @@ class _InsightsScreenState extends State<InsightsScreen> {
               label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontWeight: highlight ? FontWeight.w800 : FontWeight.w500,
+              style: duoText(
+                size: 14.5,
+                weight: highlight ? FontWeight.w900 : FontWeight.w700,
+                color: highlight ? accent : duo.text,
               ),
             ),
           ),
-          Expanded(
+          Expanded(child: progressBar(context, fraction, fill)),
+          const SizedBox(width: 10),
+          SizedBox(
+            width: 62,
             child: Align(
-              alignment: Alignment.centerLeft,
-              child: FractionallySizedBox(
-                widthFactor: fraction,
-                child: Container(
-                  height: 10,
-                  decoration: BoxDecoration(
-                    color: color,
-                    borderRadius: BorderRadius.circular(6),
+              alignment: Alignment.centerRight,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  valueText,
+                  maxLines: 1,
+                  softWrap: false,
+                  style: duoText(
+                    size: 15,
+                    weight: FontWeight.w900,
+                    color: highlight ? accent : duo.text,
                   ),
                 ),
               ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          SizedBox(
-            width: 52,
-            child: Text(
-              valueText,
-              textAlign: TextAlign.right,
-              style: const TextStyle(fontWeight: FontWeight.w700),
             ),
           ),
         ],
