@@ -540,7 +540,11 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget statCell(IconData icon, int value, String label, Color color) {
     final duo = context.duo;
-    return Center(
+    // Padding keeps the content off the divider and the card edge; the
+    // FittedBox shrinks it a little instead of letting it run into them.
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      child: Center(
       child: FittedBox(
         fit: BoxFit.scaleDown,
         child: Row(
@@ -575,6 +579,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ),
       ),
+      ),
     );
   }
 
@@ -593,7 +598,7 @@ class _HomeScreenState extends State<HomeScreen> {
       const SizedBox(width: 10),
       Expanded(
         child: DuoChoice(
-          label: 'Shared with you',
+          label: 'Shared',
           count: sharedCount,
           selected: section == _Section.shared,
           onTap: () => setState(() => section = _Section.shared),
