@@ -1156,50 +1156,62 @@ class _PlanDesignPickerState extends State<PlanDesignPicker> {
         ),
       );
 
-  /// Tiny stand-in for the card: header, title and three list rows.
+  /// Tiny stand-in for the card: header, title and list rows. It is laid out
+  /// at a fixed size and scaled to fit, so it can never overflow.
   Widget miniBody({
     required Color tile,
     required Color strong,
     required Color soft,
     required Color dot,
-  }) => Padding(
-    padding: const EdgeInsets.all(7),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
+  }) => FittedBox(
+    fit: BoxFit.contain,
+    alignment: Alignment.topCenter,
+    child: SizedBox(
+      width: 60,
+      height: 76,
+      child: Padding(
+        padding: const EdgeInsets.all(6),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              width: 16,
-              height: 16,
-              decoration: BoxDecoration(
-                color: tile,
-                borderRadius: BorderRadius.circular(5),
-              ),
-            ),
-            const SizedBox(width: 5),
-            Expanded(child: bar(soft, 0.7)),
-          ],
-        ),
-        const SizedBox(height: 8),
-        bar(strong, 0.85, height: 8),
-        const SizedBox(height: 10),
-        for (var i = 0; i < 3; i++)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 5),
-            child: Row(
+            Row(
               children: [
                 Container(
-                  width: 8,
-                  height: 8,
-                  decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
+                  width: 14,
+                  height: 14,
+                  decoration: BoxDecoration(
+                    color: tile,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
                 ),
-                const SizedBox(width: 5),
-                Expanded(child: bar(soft, 0.9 - i * 0.18, height: 4)),
+                const SizedBox(width: 4),
+                Expanded(child: bar(soft, 0.7)),
               ],
             ),
-          ),
-      ],
+            const SizedBox(height: 6),
+            bar(strong, 0.85, height: 7),
+            const SizedBox(height: 8),
+            for (var i = 0; i < 2; i++)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 5),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 7,
+                      height: 7,
+                      decoration: BoxDecoration(
+                        color: dot,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Expanded(child: bar(soft, 0.9 - i * 0.25, height: 4)),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
     ),
   );
 
