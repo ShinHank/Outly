@@ -6,6 +6,7 @@ import '../services/cloud.dart';
 import '../theme/app_theme.dart';
 import '../widgets/auth_form.dart';
 import '../widgets/duo.dart';
+import '../widgets/place_polls.dart';
 
 String _clock(DateTime t) =>
     '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
@@ -114,6 +115,7 @@ class _GroupChatTabState extends State<GroupChatTab> {
     final isOwner = group.ownerId == me;
     return Column(
       children: [
+        PlacePollsPanel(group: group),
         Expanded(
           child: StreamBuilder<List<ChatMessage>>(
             stream: messageStream,
@@ -179,6 +181,17 @@ class _GroupChatTabState extends State<GroupChatTab> {
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 12),
               children: [
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: DuoChoice(
+                    label: group.pollsOpen
+                        ? '📊 Start a poll'
+                        : '📊 Start a poll (needs ${SharedGala.pollMinPeople} people)',
+                    dense: true,
+                    selected: false,
+                    onTap: () => openStartPoll(context, group),
+                  ),
+                ),
                 for (final text in quickReplies)
                   Padding(
                     padding: const EdgeInsets.only(right: 8),

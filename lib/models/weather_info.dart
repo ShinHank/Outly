@@ -22,8 +22,6 @@ IconData weatherIconFor(int code) => switch (code) {
   _ => Icons.cloud_outlined,
 };
 
-/// Solid, rounded variants so weather glyphs match the rest of the filled UI
-/// (the outlined set looks thin and mismatched inside round badges).
 IconData weatherIconRounded(int code) => switch (code) {
   0 || 1 => Icons.wb_sunny_rounded,
   2 => Icons.wb_cloudy_rounded,
@@ -59,8 +57,6 @@ class WeatherInfo {
   final double min;
   final int? rainChance;
 
-  /// Total rainfall (mm). Only known for past dates, where there is no
-  /// forecast probability.
   final double? rainMm;
 
   String? get rainText {

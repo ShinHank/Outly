@@ -334,8 +334,6 @@ class _GalaEditorState extends State<GalaEditor> {
     }
   }
 
-  /// Index of the stop that is *this* place: same spot (within ~3 m) or the
-  /// same name nearby. A loose radius made neighbouring shops look "added".
   int stopIndexFor(String name, double latitude, double longitude) {
     final wanted = name.trim().toLowerCase();
     return locations.indexWhere((item) {
@@ -348,8 +346,6 @@ class _GalaEditorState extends State<GalaEditor> {
     });
   }
 
-  /// Runs [change] and offsets the scroll so the nearby list stays put when
-  /// the stops above it grow or shrink.
   void keepScrollPosition(VoidCallback change) {
     final position = scroll.hasClients ? scroll.position : null;
     final offset = position?.pixels ?? 0;

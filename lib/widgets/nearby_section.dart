@@ -108,7 +108,6 @@ class _NearbySectionState extends State<NearbySection> {
   void chooseOrigin(GalaLocation place) {
     final primary = widget.places[
         widget.primaryIndex.clamp(0, widget.places.length - 1).toInt()];
-    // Tapping the active chip again un-selects it and returns to the primary.
     final target = isOrigin(place) && !identical(place, primary)
         ? primary
         : place;

@@ -187,6 +187,7 @@ class SharedGala {
     required this.members,
     required this.updatedBy,
     required this.updatedAtMs,
+    this.viaVote = false,
   });
   final String id;
   final String ownerId;
@@ -195,6 +196,8 @@ class SharedGala {
   final List<GroupMember> members;
   final String updatedBy;
   final int updatedAtMs;
+
+  final bool viaVote;
 
   factory SharedGala.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
     final d = doc.data() ?? const <String, dynamic>{};
@@ -219,6 +222,7 @@ class SharedGala {
       members: members,
       updatedBy: d['updatedBy'] as String? ?? '',
       updatedAtMs: (d['updatedAtMs'] as num?)?.toInt() ?? 0,
+      viaVote: d['viaVote'] as bool? ?? false,
     );
   }
 
@@ -240,6 +244,119 @@ class SharedGala {
   bool canEdit(String? uid) => const ['owner', 'editor'].contains(roleOf(uid));
   bool canPost(String? uid) =>
       const ['owner', 'editor', 'member'].contains(roleOf(uid));
+
+  static const pollMinPeople = 3;
+
+  static const pollShare = 0.6;
+
+  bool get pollsOpen => members.length >= pollMinPeople;
+
+  List<GroupMember> get voters =>
+      members.where((m) => canPost(m.uid)).toList();
+
+  int get votesNeeded => (voters.length * 3 + 4) ~/ 5;
+
+  int yesVotes(PlacePoll p) =>
+      voters.where((m) => p.votes[m.uid]?.yes == true).length;
+
+  int noVotes(PlacePoll p) =>
+      voters.where((m) => p.votes[m.uid]?.yes == false).length;
+
+  int votesForDay(PlacePoll p, String day) => voters
+      .where((m) => p.votes[m.uid]?.yes == true && p.votes[m.uid]?.day == day)
+      .length;
+
+  bool isApproved(PlacePoll p) =>
+      pollsOpen && voters.isNotEmpty && yesVotes(p) >= votesNeeded;
+
+  bool cannotPass(PlacePoll p) => voters.length - noVotes(p) < votesNeeded;
+
+  String winningDay(PlacePoll p) {
+    final times = <String, List<int>>{};
+    for (final m in voters) {
+      final vote = p.votes[m.uid];
+      if (vote == null || !vote.yes || vote.day.isEmpty) continue;
+      times.putIfAbsent(vote.day, () => []).add(vote.at);
+    }
+    if (times.isEmpty) return '';
+    final most = times.values.map((t) => t.length).reduce((a, b) => a > b ? a : b);
+    String best = '';
+    int bestReached = 0;
+    for (final entry in times.entries) {
+      if (entry.value.length != most) continue;
+      final reached = entry.value.reduce((a, b) => a > b ? a : b);
+      if (best.isEmpty || reached < bestReached) {
+        best = entry.key;
+        bestReached = reached;
+      }
+    }
+    return best;
+  }
+}
+
+class PollVote {
+  const PollVote({required this.yes, this.day = '', this.at = 0});
+  final bool yes;
+  final String day;
+  final int at;
+}
+
+class PlacePoll {
+  const PlacePoll({
+    required this.id,
+    required this.name,
+    required this.latitude,
+    required this.longitude,
+    required this.website,
+    required this.startedBy,
+    required this.startedByName,
+    required this.votes,
+    required this.status,
+    required this.createdAt,
+  });
+  final String id;
+  final String name;
+  final double latitude;
+  final double longitude;
+  final String website;
+  final String startedBy;
+  final String startedByName;
+  final Map<String, PollVote> votes;
+  final String status;
+  final DateTime createdAt;
+
+  bool get isOpen => status == 'open';
+
+  factory PlacePoll.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
+    final d = doc.data() ?? const <String, dynamic>{};
+    final votes = <String, PollVote>{};
+    ((d['votes'] as Map?) ?? const {}).forEach((key, value) {
+      if (value is bool) {
+        votes[key as String] = PollVote(yes: value);
+      } else if (value is Map) {
+        votes[key as String] = PollVote(
+          yes: value['yes'] == true,
+          day: value['day'] as String? ?? '',
+          at: (value['at'] as num?)?.toInt() ?? 0,
+        );
+      }
+    });
+    return PlacePoll(
+      id: doc.id,
+      name: d['name'] as String? ?? '',
+      latitude: (d['lat'] as num?)?.toDouble() ?? 0,
+      longitude: (d['lng'] as num?)?.toDouble() ?? 0,
+      website: d['website'] as String? ?? '',
+      startedBy: d['startedBy'] as String? ?? d['proposedBy'] as String? ?? '',
+      startedByName:
+          d['startedByName'] as String? ??
+          d['proposedByName'] as String? ??
+          'Someone',
+      votes: votes,
+      status: d['status'] as String? ?? 'open',
+      createdAt: (d['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
+    );
+  }
 }
 
 class GroupInvite {

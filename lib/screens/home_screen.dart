@@ -109,7 +109,9 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     var changed = false;
     for (final group in groups) {
-      if (group.ownerId != me || group.updatedBy == me) continue;
+      if (group.ownerId != me || (group.updatedBy == me && !group.viaVote)) {
+        continue;
+      }
       if (appliedRev[group.id] == group.updatedAtMs) continue;
       final index = galas.indexWhere((item) => item.id == group.id);
       if (index == -1) continue;
