@@ -7,9 +7,9 @@ import '../models/participant.dart';
 import '../services/cloud.dart';
 import '../services/local_store.dart';
 import '../services/people.dart';
-import '../theme/app_theme.dart';
 import '../widgets/add_people_sheet.dart';
 import '../widgets/common.dart';
+import '../widgets/duo.dart';
 import '../widgets/friend_requests.dart';
 import '../widgets/participant_dialog.dart';
 
@@ -179,12 +179,14 @@ class _ParticipantsPageState extends State<ParticipantsPage> {
   @override
   Widget build(BuildContext context) {
     final cloud = Cloud.instance;
+    final duo = context.duo;
+    final people = widget.people.where((p) => !removed.contains(p.id)).toList();
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 100),
       children: [
-        const Text(
+        Text(
           'Your people',
-          style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900, letterSpacing: -0.5),
+          style: duoText(size: 28, weight: FontWeight.w900, color: duo.text),
         ),
         const SizedBox(height: 18),
         if (!cloud.ready)
@@ -194,87 +196,131 @@ class _ParticipantsPageState extends State<ParticipantsPage> {
             stream: cloud.authChanges,
             initialData: cloud.user,
             builder: (context, snap) => snap.data == null
-                ? const MessageCard(
-                    'Sign in on the Profile tab to add friends.',
+                ? DuoCard(
+                    child: Row(
+                      children: [
+                        const DuoIconBadge(
+                          icon: Icons.group_add_rounded,
+                          color: Duo.purple,
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Text(
+                            'Sign in on the Profile tab to add friends.',
+                            style: duoText(color: duo.muted),
+                          ),
+                        ),
+                      ],
+                    ),
                   )
                 : const FriendRequestsSection(),
           ),
         const SizedBox(height: 12),
-        Card(
-          child: InkWell(
-            borderRadius: BorderRadius.circular(16),
-            onTap: addPeople,
-            child: Padding(
-              padding: const EdgeInsets.all(18),
-              child: Row(
-                children: [
-                  Icon(Icons.person_add_alt_1, color: context.brandColor),
-                  const SizedBox(width: 10),
-                  Text(
-                    'Add people',
-                    style: TextStyle(
-                      color: context.brandColor,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 15,
-                    ),
+        DuoButton(
+          label: 'Add people',
+          icon: Icons.person_add_alt_1_rounded,
+          expand: true,
+          onPressed: addPeople,
+        ),
+        const SizedBox(height: 16),
+        if (people.isEmpty)
+          DuoCard(
+            child: Column(
+              children: [
+                const DuoBob(
+                  child: DuoIconBadge(
+                    icon: Icons.groups_rounded,
+                    color: Duo.blue,
+                    size: 72,
                   ),
-                ],
-              ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'No one here yet. Add a friend or type a name.',
+                  textAlign: TextAlign.center,
+                  style: duoText(color: duo.muted),
+                ),
+              ],
             ),
           ),
-        ),
-        const SizedBox(height: 12),
-        if (widget.people.isEmpty)
-          const MessageCard('No one here yet. Add a friend or type a name.'),
-        for (final person in widget.people.where((p) => !removed.contains(p.id)))
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(20),
+        for (final (i, person) in people.indexed)
+          DuoEntrance(
+            key: ValueKey('entrance-${person.id}'),
+            delay: Duration(milliseconds: 60 * (i < 6 ? i : 6)),
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 10),
               child: Dismissible(
-              key: ValueKey('people-${person.id}'),
-              direction: DismissDirection.endToStart,
-              background: const SwipeDeleteBackground(),
-              confirmDismiss: (_) => confirmRemove(person),
-              onDismissed: (_) => remove(person),
-              child: Card(
-              child: ListTile(
-                contentPadding: const EdgeInsets.fromLTRB(16, 4, 4, 4),
-                leading: CircleAvatar(
-                  backgroundColor: context.soft,
-                  child: Text(
-                    person.name.isEmpty ? '?' : person.name[0].toUpperCase(),
-                    style: TextStyle(
-                      color: context.brandColor,
-                      fontWeight: FontWeight.bold,
-                    ),
+                key: ValueKey('people-${person.id}'),
+                direction: DismissDirection.endToStart,
+                background: Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(20),
+                    child: const SwipeDeleteBackground(),
                   ),
                 ),
-                title: Text(
-                  person.name,
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
-                subtitle: Text(
-                  person.hasApp
-                      ? 'Friend on Outly'
-                      : (person.email.isEmpty ? 'Not on Outly' : person.email),
-                ),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      tooltip: 'Edit',
-                      onPressed: () => edit(person),
-                      icon: const Icon(Icons.edit_outlined),
-                    ),
-                  ],
-                ),
+                confirmDismiss: (_) => confirmRemove(person),
+                onDismissed: (_) => remove(person),
+                child: personCard(context, person, Duo.tones[i % Duo.tones.length]),
               ),
-            ),
-            ),
             ),
           ),
       ],
+    );
+  }
+
+  Widget personCard(BuildContext context, Participant person, Color tone) {
+    final duo = context.duo;
+    final email = person.email.trim();
+    return DuoCard(
+      padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+      onTap: () => edit(person),
+      child: Row(
+        children: [
+          Container(
+            width: 48,
+            height: 48,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: tone,
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(color: duoShade(tone), offset: const Offset(0, 3)),
+              ],
+            ),
+            child: Text(
+              person.name.isEmpty ? '?' : person.name[0].toUpperCase(),
+              style: duoText(size: 20, weight: FontWeight.w900, color: Colors.white),
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  person.name,
+                  style: duoText(size: 17, weight: FontWeight.w900, color: duo.text),
+                ),
+                const SizedBox(height: 4),
+                if (person.hasApp)
+                  const DuoTag('Friend on Outly', color: Duo.green)
+                else
+                  Text(
+                    email.length > 1 ? email : 'Not on Outly',
+                    style: duoText(size: 14, color: duo.muted),
+                  ),
+              ],
+            ),
+          ),
+          DuoIconButton(
+            tooltip: 'Edit',
+            icon: Icons.edit_rounded,
+            color: duo.muted,
+            onTap: () => edit(person),
+          ),
+        ],
+      ),
     );
   }
 }

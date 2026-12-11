@@ -10,9 +10,9 @@ class AccentOption {
   final Color color;
 }
 
-/// Accent colours offered in the theme sheet. The first one is the original
-/// Outly green.
+/// Accent colours offered in the theme sheet. The first one is the default.
 const accentOptions = [
+  AccentOption('Sky', defaultAccent),
   AccentOption('Forest', brand),
   AccentOption('Ocean', Color(0xFF1565C0)),
   AccentOption('Teal', Color(0xFF00796B)),
@@ -25,8 +25,8 @@ const accentOptions = [
 /// Everything the person can customise about how the app looks.
 class ThemeSettings {
   const ThemeSettings({
-    this.mode = ThemeMode.system,
-    this.accent = brand,
+    this.mode = ThemeMode.light,
+    this.accent = defaultAccent,
     this.pureBlack = false,
   });
   final ThemeMode mode;
@@ -75,9 +75,9 @@ class ThemeController extends ValueNotifier<ThemeSettings> {
       value = ThemeSettings(
         mode: ThemeMode.values.firstWhere(
           (mode) => mode.name == savedMode,
-          orElse: () => ThemeMode.system,
+          orElse: () => ThemeMode.light,
         ),
-        accent: savedAccent == null ? brand : Color(savedAccent),
+        accent: savedAccent == null ? defaultAccent : Color(savedAccent),
         pureBlack: prefs.getBool(_blackKey) ?? false,
       );
     } catch (_) {
