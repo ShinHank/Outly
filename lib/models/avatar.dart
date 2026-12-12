@@ -11,6 +11,16 @@ const avatarPictures = [
   'assets/avatars/avatar_08.jpg',
   'assets/avatars/avatar_09.jpg',
   'assets/avatars/avatar_10.jpg',
+  'assets/avatars/avatar_11.jpg',
+  'assets/avatars/avatar_12.jpg',
+  'assets/avatars/avatar_13.jpg',
+  'assets/avatars/avatar_14.jpg',
+  'assets/avatars/avatar_15.jpg',
+  'assets/avatars/avatar_16.jpg',
+  'assets/avatars/avatar_17.jpg',
+  'assets/avatars/avatar_18.jpg',
+  'assets/avatars/avatar_19.jpg',
+  'assets/avatars/avatar_20.jpg',
 ];
 
 const _pictureBackdrops = [
@@ -23,6 +33,16 @@ const _pictureBackdrops = [
   Color(0xFF1BAFF5),
   Color(0xFF1BAFF5),
   Color(0xFF1BAFF5),
+  Color(0xFF1BAFF5),
+  Color(0xFF216A23),
+  Color(0xFFC3185C),
+  Color(0xFF1BAFF5),
+  Color(0xFFC3185C),
+  Color(0xFF216A23),
+  Color(0xFF216A23),
+  Color(0xFFC3185C),
+  Color(0xFF1BAFF5),
+  Color(0xFFC3185C),
   Color(0xFF1BAFF5),
 ];
 
