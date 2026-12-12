@@ -113,9 +113,10 @@ class _GroupChatTabState extends State<GroupChatTab> {
     final group = widget.group;
     final canPost = group.canPost(me);
     final isOwner = group.ownerId == me;
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
     return Column(
       children: [
-        PlacePollsPanel(group: group),
+        Flexible(child: PlacePollsPanel(group: group)),
         Expanded(
           child: StreamBuilder<List<ChatMessage>>(
             stream: messageStream,
@@ -174,7 +175,7 @@ class _GroupChatTabState extends State<GroupChatTab> {
             },
           ),
         ),
-        if (canPost)
+        if (canPost && !keyboardOpen)
           SizedBox(
             height: 52,
             child: ListView(

@@ -395,6 +395,7 @@ class _PlacePollsPanelState extends State<PlacePollsPanel> {
     if (polls.isEmpty) return const SizedBox.shrink();
     final group = widget.group;
     final me = Cloud.instance.uid;
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
     return Container(
       decoration: BoxDecoration(
         color: context.soft.withValues(alpha: 0.5),
@@ -427,26 +428,28 @@ class _PlacePollsPanelState extends State<PlacePollsPanel> {
               ),
             ),
           ),
-          if (expanded)
-            ConstrainedBox(
-              constraints: BoxConstraints(
-                maxHeight: MediaQuery.of(context).size.height * 0.4,
-              ),
-              child: ListView(
-                shrinkWrap: true,
-                padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
-                children: [
-                  for (final p in polls)
-                    _PollCard(
-                      group: group,
-                      poll: p,
-                      mine: p.votes[me],
-                      canVote: group.pollsOpen && group.canPost(me),
-                      canRemove: p.startedBy == me || group.ownerId == me,
-                      onVote: (yes) => vote(p, yes),
-                      onRemove: () => remove(p),
-                    ),
-                ],
+          if (expanded && !keyboardOpen)
+            Flexible(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.of(context).size.height * 0.4,
+                ),
+                child: ListView(
+                  shrinkWrap: true,
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+                  children: [
+                    for (final p in polls)
+                      _PollCard(
+                        group: group,
+                        poll: p,
+                        mine: p.votes[me],
+                        canVote: group.pollsOpen && group.canPost(me),
+                        canRemove: p.startedBy == me || group.ownerId == me,
+                        onVote: (yes) => vote(p, yes),
+                        onRemove: () => remove(p),
+                      ),
+                  ],
+                ),
               ),
             ),
         ],

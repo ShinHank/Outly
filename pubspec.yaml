@@ -76,6 +76,7 @@ flutter:
     - assets/insights.json
     - assets/sounds/
     - assets/logo.png
+    - assets/loading.png
     - assets/avatars/
     - assets/mascot/
 

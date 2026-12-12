@@ -712,20 +712,26 @@ class _HomeScreenState extends State<HomeScreen> {
       _Filter.upcoming: 'Upcoming',
       _Filter.past: 'Past',
     };
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: [
-          for (final entry in labels.entries) ...[
-            DuoChoice(
-              label: entry.value,
-              dense: true,
-              selected: filter == entry.key,
-              onTap: () => setState(() => filter = entry.key),
-            ),
-            const SizedBox(width: 10),
-          ],
-        ],
+    return LayoutBuilder(
+      builder: (context, box) => SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minWidth: box.maxWidth),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              for (final entry in labels.entries) ...[
+                if (entry.key != labels.keys.first) const SizedBox(width: 10),
+                DuoChoice(
+                  label: entry.value,
+                  dense: true,
+                  selected: filter == entry.key,
+                  onTap: () => setState(() => filter = entry.key),
+                ),
+              ],
+            ],
+          ),
+        ),
       ),
     );
   }
