@@ -239,7 +239,7 @@ class _Header extends StatelessWidget {
           name,
           textAlign: TextAlign.center,
           maxLines: 2,
-          overflow: TextOverflow.ellipsis,
+          overflow: TextOverflow.fade,
           style: duoText(
             size: 27,
             weight: FontWeight.w900,

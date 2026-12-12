@@ -32,7 +32,6 @@ import '../services/people.dart';
 import '../widgets/person_avatar.dart';
 import '../widgets/expense_dialog.dart';
 import '../widgets/group_actions.dart';
-import '../widgets/leave_gala.dart';
 import '../widgets/mascot.dart';
 import '../widgets/plan_card.dart';
 import 'gala_editor.dart';
@@ -123,15 +122,6 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
       });
       refreshWeather();
     }
-  }
-
-  Future<void> leave() async {
-    final left = await leaveGala(
-      context,
-      galaId: gala.id,
-      name: gala.name,
-    );
-    if (left && mounted) Navigator.of(context).pop();
   }
 
   void openGroup([int tab = 0]) => Navigator.push<void>(
@@ -256,7 +246,7 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
         title: Text(
           gala.name,
           maxLines: 1,
-          overflow: TextOverflow.ellipsis,
+          overflow: TextOverflow.fade,
           style: duoText(size: 20, weight: FontWeight.w900),
         ),
         actions: [
@@ -265,12 +255,6 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
               tooltip: 'Edit gala',
               onPressed: edit,
               icon: const Icon(Icons.edit_outlined),
-            ),
-          if (widget.shared)
-            IconButton(
-              tooltip: 'Leave gala',
-              onPressed: leave,
-              icon: const Icon(Icons.logout_rounded),
             ),
         ],
       ),
@@ -646,7 +630,7 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
                     Text(
                       e.title,
                       maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                      overflow: TextOverflow.fade,
                       style: duoText(
                         size: 16,
                         weight: FontWeight.w800,
@@ -657,7 +641,7 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
                     Text(
                       '${nameOf(e.paidBy)} paid · ÷ $ways',
                       maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                      overflow: TextOverflow.fade,
                       style: duoText(
                         size: 13,
                         weight: FontWeight.w600,
@@ -1478,7 +1462,7 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
                 Text(
                   person.name.isEmpty ? 'Unnamed' : person.name,
                   maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                  overflow: TextOverflow.fade,
                   style: duoText(
                     size: 16.5,
                     weight: FontWeight.w800,
@@ -1489,7 +1473,7 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
                 Text(
                   sub,
                   maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                  overflow: TextOverflow.fade,
                   style: duoText(
                     size: 13,
                     weight: FontWeight.w600,

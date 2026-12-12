@@ -3,11 +3,8 @@ import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
-import '../core/conflicts.dart';
-import '../core/constants.dart';
 import '../core/format.dart';
 import '../models/cloud_models.dart';
-import '../models/expense.dart';
 import '../models/gala.dart';
 import '../models/location.dart';
 import '../models/participant.dart';
@@ -21,11 +18,8 @@ import '../services/sfx.dart';
 import '../theme/app_theme.dart';
 import '../theme/theme_controller.dart';
 import '../widgets/friend_requests.dart';
-import '../widgets/leave_gala.dart';
 import '../widgets/auth_form.dart';
-import '../widgets/duo_date_picker.dart';
 import '../widgets/duo.dart';
-import '../widgets/duo_scope.dart';
 import '../widgets/mascot.dart';
 import '../widgets/shared_section.dart';
 import '../widgets/theme_menu.dart';
@@ -40,15 +34,6 @@ import 'profile_page.dart';
 enum _Filter { all, upcoming, past }
 
 enum _Section { mine, shared }
-
-enum _Sort { date, recent }
-
-/// A gala on the dashboard: one of the user's own, or a shared one.
-class _Entry {
-  const _Entry(this.gala, [this.shared]);
-  final Gala gala;
-  final SharedGala? shared;
-}
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -65,9 +50,6 @@ class _HomeScreenState extends State<HomeScreen> {
   bool loading = true;
   _Filter filter = _Filter.all;
   _Section section = _Section.mine;
-  _Sort sort = _Sort.date;
-  DateTimeRange? dateRange;
-  bool filtersOpen = false;
 
   List<SharedGala> groups = [];
   StreamSubscription<User?>? authSub;
@@ -186,6 +168,12 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<bool> saveGala(Gala gala) async {
+    if (galas.any((item) => item.id != gala.id && item.overlaps(gala))) {
+      message(
+        'Another gala is already scheduled on ${dateRangeText(gala.date, gala.endDate)}.',
+      );
+      return false;
+    }
     final index = galas.indexWhere((item) => item.id == gala.id);
     if (index == -1) {
       galas = [...galas, gala];
@@ -294,76 +282,10 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _isUpcoming(Gala gala) =>
       daysUntil(gala.lastDay) >= 0 && gala.status != 'Done';
 
-  /// Shared galas the user joined (not their own), minus ones they passed on.
-  List<SharedGala> joinedGroups() {
-    final me = Cloud.instance.uid;
-    if (me == null) return const [];
-    return [
-      for (final g in groups)
-        if (g.ownerId != me && g.rsvpOf(me) != 'pass') g,
-    ];
-  }
-
-  List<ScheduleEntry> scheduleEntries() => [
-    for (final gala in galas) ScheduleEntry(gala),
-    for (final g in joinedGroups()) ScheduleEntry(g.toGala(), shared: true),
-  ];
-
-  String _scheduleKey = '';
-
-  /// Shares the current schedule with the editor and the invitation cards so
-  /// they can warn about double-booked days. Runs after the frame, because
-  /// listeners may live on other routes.
-  void publishSchedule() {
-    final entries = scheduleEntries();
-    final key = [
-      for (final e in entries)
-        '${e.gala.id}:${e.gala.startDay.millisecondsSinceEpoch}:'
-            '${e.gala.lastDay.millisecondsSinceEpoch}:${e.gala.name}',
-    ].join('|');
-    if (key == _scheduleKey) return;
-    _scheduleKey = key;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      scheduleBook.value = entries;
-    });
-  }
-
-  /// Every upcoming gala, own and shared, soonest first.
-  List<_Entry> upcomingAll() => [
-    for (final gala in galas)
-      if (_isUpcoming(gala)) _Entry(gala),
-    for (final g in joinedGroups())
-      if (_isUpcoming(g.toGala())) _Entry(g.toGala(), g),
-  ]..sort((a, b) => a.gala.date.compareTo(b.gala.date));
-
-  void openEntry(_Entry entry) => entry.shared == null
-      ? openDetail(entry.gala)
-      : openShared(entry.shared!);
-
-  bool inDateRange(Gala gala) {
-    final range = dateRange;
-    if (range == null) return true;
-    final first = DateUtils.dateOnly(range.start);
-    final last = DateUtils.dateOnly(range.end);
-    return !gala.lastDay.isBefore(first) && !last.isBefore(gala.startDay);
-  }
-
-  Future<void> pickDateFilter() async {
-    final today = DateUtils.dateOnly(DateTime.now());
-    final picked = await showDuoDateRange(
-      context,
-      initial: dateRange ?? DateTimeRange(start: today, end: today),
-      first: DateTime(2000),
-      last: today.add(const Duration(days: 3650)),
-    );
-    if (picked != null && mounted) setState(() => dateRange = picked);
-  }
-
   @override
   Widget build(BuildContext context) {
     final duo = context.duo;
     if (loading) return const OutlySplash();
-    publishSchedule();
     final accent = context.accent;
     return Scaffold(
       backgroundColor: duo.bg,
@@ -522,40 +444,42 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget dashboard() {
+    final items = [...galas]..sort((a, b) => a.date.compareTo(b.date));
+    final upcoming = items.where(_isUpcoming).toList();
     final me = Cloud.instance.uid;
-    final upcoming = upcomingAll();
-    final next = upcoming.isEmpty ? null : upcoming.first;
     final sharedGroups = [
       for (final g in groups)
         if (me != null && g.ownerId != me) g,
+    ]..sort((a, b) => a.toGala().date.compareTo(b.toGala().date));
+    bool matches(Gala g) => switch (filter) {
+      _Filter.all => true,
+      _Filter.upcoming => _isUpcoming(g),
+      _Filter.past => !_isUpcoming(g),
+    };
+    final shown = switch (filter) {
+      _Filter.all => [
+        ...upcoming,
+        ...items.where((g) => !_isUpcoming(g)).toList().reversed,
+      ],
+      _Filter.upcoming => upcoming,
+      _Filter.past =>
+        items.where((g) => !_isUpcoming(g)).toList().reversed.toList(),
+    };
+    final sharedShown = [
+      for (final g in sharedGroups)
+        if (matches(g.toGala())) g,
     ];
-    bool matches(Gala g) =>
-        inDateRange(g) &&
-        switch (filter) {
-          _Filter.all => true,
-          _Filter.upcoming => _isUpcoming(g),
-          _Filter.past => !_isUpcoming(g),
-        };
-    List<_Entry> arrange(List<_Entry> list, int Function(_Entry) addedAt) {
-      final kept = list.where((e) => matches(e.gala)).toList();
-      if (sort == _Sort.recent) {
-        return kept..sort((a, b) => addedAt(b).compareTo(addedAt(a)));
-      }
-      kept.sort((a, b) => a.gala.date.compareTo(b.gala.date));
-      final live = kept.where((e) => _isUpcoming(e.gala));
-      final done = kept.where((e) => !_isUpcoming(e.gala)).toList().reversed;
-      return [...live, ...done];
+    if (filter == _Filter.all) {
+      final live = sharedShown.where((g) => _isUpcoming(g.toGala())).toList();
+      final done = sharedShown
+          .where((g) => !_isUpcoming(g.toGala()))
+          .toList()
+          .reversed;
+      sharedShown
+        ..clear()
+        ..addAll(live)
+        ..addAll(done);
     }
-
-    final shown = arrange(
-      [for (final g in galas) _Entry(g)],
-      (e) => e.gala.createdAtMs,
-    );
-    final sharedShown = arrange(
-      [for (final g in sharedGroups) _Entry(g.toGala(), g)],
-      (e) => e.shared!.joinedAtOf(me),
-    );
-    final book = scheduleEntries();
     return RefreshIndicator(
       onRefresh: () {
         Sfx.instance.play(Sound.pop);
@@ -566,11 +490,11 @@ class _HomeScreenState extends State<HomeScreen> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
         children: [
-          DuoEntrance(child: hero(next)),
+          DuoEntrance(child: hero(upcoming.isEmpty ? null : upcoming.first)),
           const SizedBox(height: 18),
           DuoEntrance(
             delay: const Duration(milliseconds: 90),
-            child: statsCard(next),
+            child: statsCard(upcoming.isEmpty ? null : upcoming.first),
           ),
           const SharedSection(),
           const SizedBox(height: 22),
@@ -588,29 +512,22 @@ class _HomeScreenState extends State<HomeScreen> {
             if (shown.isEmpty)
               emptyState(galas.isEmpty)
             else
-              for (var i = 0; i < shown.length; i++)
-                galaCard(shown[i].gala, i, book: book),
+              for (var i = 0; i < shown.length; i++) galaCard(shown[i], i),
           ] else ...[
             if (sharedShown.isEmpty)
               sharedEmptyState(me == null, sharedGroups.isEmpty)
             else
               for (var i = 0; i < sharedShown.length; i++)
-                galaCard(
-                  sharedShown[i].gala,
-                  i,
-                  shared: sharedShown[i].shared,
-                  book: book,
-                ),
+                galaCard(sharedShown[i].toGala(), i, shared: sharedShown[i]),
           ],
         ],
       ),
     );
   }
 
-  Widget statsCard(_Entry? entry) {
+  Widget statsCard(Gala? next) {
     final duo = context.duo;
-    final next = entry?.gala;
-    if (entry == null || next == null) {
+    if (next == null) {
       return DuoCard(
         onTap: () => edit(),
         child: Row(
@@ -658,20 +575,10 @@ class _HomeScreenState extends State<HomeScreen> {
     final temperature = parts.length > 1 ? parts[1] : parts.firstOrNull ?? '';
     final condition = parts.isNotEmpty ? parts.first : '';
     final rain = parts.length > 2 ? parts[2] : null;
-    final myId = mySplitId(entry);
-    final mine = myId == null
-        ? <Expense>[]
-        : [
-            for (final e in next.expenses)
-              if (e.splitWith.contains(myId)) e,
-          ];
-    final spent = mine.fold<double>(
-      0,
-      (sum, e) => sum + e.amount / e.splitWith.length,
-    );
+    final spent = next.expenses.fold<double>(0, (sum, e) => sum + e.amount);
     return DuoCard(
       padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 4),
-      onTap: () => openEntry(entry),
+      onTap: () => openDetail(next),
       child: Row(
         children: [
           Expanded(
@@ -687,218 +594,15 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           Container(width: 2, height: 44, color: duo.border),
           Expanded(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => showMySpent(entry, mine, spent),
-              child: quickCell(
-                Icons.account_balance_wallet_rounded,
-                spent > 0 ? money(spent) : 'No expenses',
-                spent > 0 ? 'Spent so far' : 'Expenses',
-                Duo.green,
-              ),
+            child: quickCell(
+              Icons.account_balance_wallet_rounded,
+              spent > 0 ? money(spent) : 'No expenses',
+              spent > 0 ? 'Spent so far' : 'Expenses',
+              Duo.green,
             ),
           ),
         ],
       ),
-    );
-  }
-
-  /// The id this user has in the gala's expenses: the host id on their own
-  /// galas (or ones they own). Members of someone else's shared gala have no
-  /// matching id, so their split can't be told apart.
-  String? mySplitId(_Entry entry) {
-    final shared = entry.shared;
-    if (shared == null || shared.ownerId == Cloud.instance.uid) return hostId;
-    return null;
-  }
-
-  String payerName(String id, _Entry entry) {
-    if (id == hostId) {
-      final shared = entry.shared;
-      if (shared == null || shared.ownerId == Cloud.instance.uid) return myName;
-      return shared.member(shared.ownerId)?.name ?? 'Host';
-    }
-    for (final p in people) {
-      if (p.id == id) return p.name.isEmpty ? 'Unnamed' : p.name;
-    }
-    return 'Someone';
-  }
-
-  Future<void> showMySpent(_Entry entry, List<Expense> mine, double total) {
-    return showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (sheetContext) {
-        final duo = sheetContext.duo;
-        return DuoScope(
-          child: SafeArea(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                maxHeight: MediaQuery.of(sheetContext).size.height * 0.75,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
-                    child: Text(
-                      'Your expenses',
-                      style: duoText(
-                        size: 21,
-                        weight: FontWeight.w900,
-                        color: duo.text,
-                      ),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
-                    child: Text(
-                      entry.gala.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: duoText(
-                        size: 14,
-                        weight: FontWeight.w700,
-                        color: duo.muted,
-                      ),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: DuoSurface(
-                      color: Duo.green,
-                      borderColor: Duo.green,
-                      lipColor: Duo.greenDeep,
-                      radius: 18,
-                      depth: 4,
-                      padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'YOUR SPLIT SO FAR',
-                                  style: duoText(
-                                    size: 12,
-                                    weight: FontWeight.w900,
-                                    color: Colors.white.withValues(alpha: 0.85),
-                                    letterSpacing: 1.4,
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  money(total),
-                                  style: duoText(
-                                    size: 30,
-                                    weight: FontWeight.w900,
-                                    color: Colors.white,
-                                    height: 1.05,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const Icon(
-                            Icons.receipt_long_rounded,
-                            color: Colors.white,
-                            size: 28,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  if (mine.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
-                      child: Text(
-                        'Nothing split with you on this trip yet.',
-                        textAlign: TextAlign.center,
-                        style: duoText(
-                          size: 14.5,
-                          weight: FontWeight.w700,
-                          color: duo.muted,
-                        ),
-                      ),
-                    )
-                  else
-                    Flexible(
-                      child: ListView.separated(
-                        shrinkWrap: true,
-                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-                        itemCount: mine.length,
-                        separatorBuilder: (_, __) => Divider(
-                          height: 1,
-                          thickness: 2,
-                          color: duo.border,
-                        ),
-                        itemBuilder: (_, i) {
-                          final e = mine[i];
-                          final share = e.amount / e.splitWith.length;
-                          return Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                            child: Row(
-                              children: [
-                                const DuoIconBadge(
-                                  icon: Icons.shopping_bag_rounded,
-                                  color: Duo.green,
-                                  size: 40,
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        e.title.isEmpty ? 'Expense' : e.title,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: duoText(
-                                          size: 16,
-                                          weight: FontWeight.w800,
-                                          color: duo.text,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        '${payerName(e.paidBy, entry)} paid ${money(e.amount)} · ÷ ${e.splitWith.length}',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: duoText(
-                                          size: 12.5,
-                                          weight: FontWeight.w600,
-                                          color: duo.muted,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  money(share),
-                                  style: duoText(
-                                    size: 16,
-                                    weight: FontWeight.w900,
-                                    color: duo.text,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
     );
   }
 
@@ -1008,147 +712,21 @@ class _HomeScreenState extends State<HomeScreen> {
       _Filter.upcoming: 'Upcoming',
       _Filter.past: 'Past',
     };
-    final duo = context.duo;
-    final range = dateRange;
-    final recentLabel = section == _Section.mine
-        ? 'Recently created'
-        : 'Recently invited';
-    final active =
-        (filter != _Filter.all ? 1 : 0) +
-        (range != null ? 1 : 0) +
-        (sort != _Sort.date ? 1 : 0);
-    final accent = context.brandColor;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () => setState(() => filtersOpen = !filtersOpen),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: Row(
-              children: [
-                Icon(Icons.tune_rounded, size: 20, color: duo.muted),
-                const SizedBox(width: 8),
-                Text(
-                  'Filters & sort',
-                  style: duoText(
-                    size: 14.5,
-                    weight: FontWeight.w800,
-                    color: duo.muted,
-                  ),
-                ),
-                if (active > 0) ...[
-                  const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 7,
-                      vertical: 1,
-                    ),
-                    decoration: BoxDecoration(
-                      color: accent,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Text(
-                      '$active',
-                      style: duoText(
-                        size: 12,
-                        weight: FontWeight.w900,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
-                ],
-                const Spacer(),
-                AnimatedRotation(
-                  turns: filtersOpen ? 0.5 : 0,
-                  duration: const Duration(milliseconds: 200),
-                  child: Icon(
-                    Icons.keyboard_arrow_down_rounded,
-                    color: duo.muted,
-                  ),
-                ),
-              ],
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          for (final entry in labels.entries) ...[
+            DuoChoice(
+              label: entry.value,
+              dense: true,
+              selected: filter == entry.key,
+              onTap: () => setState(() => filter = entry.key),
             ),
-          ),
-        ),
-        AnimatedSize(
-          duration: const Duration(milliseconds: 220),
-          curve: Curves.easeOut,
-          alignment: Alignment.topCenter,
-          child: filtersOpen ? filterRows(labels, range, recentLabel) : const SizedBox(width: double.infinity),
-        ),
-      ],
-    );
-  }
-
-  Widget filterRows(
-    Map<_Filter, String> labels,
-    DateTimeRange? range,
-    String recentLabel,
-  ) {
-    final duo = context.duo;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const SizedBox(height: 8),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              for (final entry in labels.entries) ...[
-                DuoChoice(
-                  label: entry.value,
-                  dense: true,
-                  selected: filter == entry.key,
-                  onTap: () => setState(() => filter = entry.key),
-                ),
-                const SizedBox(width: 10),
-              ],
-              DuoChoice(
-                label: range == null
-                    ? 'Any date'
-                    : shortDateRange(range.start, range.end),
-                dense: true,
-                selected: range != null,
-                onTap: pickDateFilter,
-              ),
-              if (range != null) ...[
-                const SizedBox(width: 6),
-                DuoIconButton(
-                  tooltip: 'Clear date filter',
-                  icon: Icons.close_rounded,
-                  color: duo.muted,
-                  onTap: () => setState(() => dateRange = null),
-                ),
-              ],
-            ],
-          ),
-        ),
-        const SizedBox(height: 10),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              Icon(Icons.sort_rounded, size: 20, color: duo.muted),
-              const SizedBox(width: 8),
-              DuoChoice(
-                label: 'By date',
-                dense: true,
-                selected: sort == _Sort.date,
-                onTap: () => setState(() => sort = _Sort.date),
-              ),
-              const SizedBox(width: 10),
-              DuoChoice(
-                label: recentLabel,
-                dense: true,
-                selected: sort == _Sort.recent,
-                onTap: () => setState(() => sort = _Sort.recent),
-              ),
-            ],
-          ),
-        ),
-      ],
+            const SizedBox(width: 10),
+          ],
+        ],
+      ),
     );
   }
 
@@ -1219,13 +797,11 @@ class _HomeScreenState extends State<HomeScreen> {
     title: noGalasAtAll ? 'Your next gala starts here' : 'Nothing here yet',
     body: noGalasAtAll
         ? 'Add a date, location, plan and people. We will suggest local shops and eateries nearby.'
-        : (dateRange != null
-              ? 'Nothing on those dates. Try another range.'
-              : 'Try another filter.'),
+        : 'Try another filter.',
     mascotSays: noGalasAtAll ? 'Where to?' : null,
   );
 
-  Widget hero(_Entry? next) {
+  Widget hero(Gala? next) {
     final accent = context.accent;
     return DuoSurface(
       color: accent,
@@ -1263,7 +839,7 @@ class _HomeScreenState extends State<HomeScreen> {
             padding: const EdgeInsets.all(20),
             child: SizedBox(
               width: double.infinity,
-              child: next == null ? heroEmpty() : heroNext(next.gala, next.shared),
+              child: next == null ? heroEmpty() : heroNext(next),
             ),
           ),
         ],
@@ -1391,7 +967,7 @@ class _HomeScreenState extends State<HomeScreen> {
           child: Text(
             text,
             maxLines: 2,
-            overflow: TextOverflow.ellipsis,
+            overflow: TextOverflow.fade,
             style: duoText(
               size: 14.5,
               weight: FontWeight.w800,
@@ -1403,18 +979,13 @@ class _HomeScreenState extends State<HomeScreen> {
     ),
   );
 
-  Widget heroNext(Gala next, [SharedGala? shared]) {
+  Widget heroNext(Gala next) {
     final places = next.places;
-    final count = shared == null
-        ? next.participantIds.length + 1
-        : shared.members.length;
-    final host = shared == null
-        ? ''
-        : shared.member(shared.ownerId)?.name ?? '';
+    final guests = next.participantIds.length;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        heroLabel(shared == null ? 'UP NEXT' : 'UP NEXT · SHARED'),
+        heroLabel('UP NEXT'),
         const SizedBox(height: 12),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1423,7 +994,7 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Text(
                 next.name,
                 maxLines: 3,
-                overflow: TextOverflow.ellipsis,
+                overflow: TextOverflow.fade,
                 style: duoText(
                   size: 26,
                   weight: FontWeight.w900,
@@ -1444,12 +1015,12 @@ class _HomeScreenState extends State<HomeScreen> {
         if (places.isNotEmpty)
           heroLine(
             Icons.location_on_rounded,
-            shortName(places[next.primaryIndex].name),
+            places.length == 1
+                ? shortName(places.first.name)
+                : '${shortName(places.first.name)} +${places.length - 1} more',
           ),
-        if (count > 1)
-          heroLine(Icons.people_alt_rounded, '$count participants'),
-        if (shared != null && host.isNotEmpty)
-          heroLine(Icons.person_rounded, 'Hosted by $host'),
+        if (guests > 0)
+          heroLine(Icons.people_alt_rounded, '${guests + 1} participants'),
         const SizedBox(height: 18),
         Row(
           children: [
@@ -1458,9 +1029,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 label: 'View plan',
                 kind: DuoButtonKind.onColor,
                 expand: true,
-                onPressed: () => shared == null
-                    ? openDetail(next)
-                    : openShared(shared),
+                onPressed: () => openDetail(next),
               ),
             ),
             const SizedBox(width: 10),
@@ -1529,7 +1098,7 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Text(
               text,
               maxLines: 2,
-              overflow: TextOverflow.ellipsis,
+              overflow: TextOverflow.fade,
               style: duoText(
                 size: 13.5,
                 weight: FontWeight.w700,
@@ -1552,18 +1121,10 @@ class _HomeScreenState extends State<HomeScreen> {
     },
   );
 
-  Widget galaCard(
-    Gala gala,
-    int index, {
-    SharedGala? shared,
-    List<ScheduleEntry> book = const [],
-  }) {
+  Widget galaCard(Gala gala, int index, {SharedGala? shared}) {
     final duo = context.duo;
     final places = gala.places;
     final me = Cloud.instance.uid;
-    final clashes = _isUpcoming(gala)
-        ? findConflicts(gala.date, gala.endDate, excludeId: gala.id, from: book)
-        : const <ScheduleEntry>[];
     return DuoEntrance(
       key: ValueKey('${shared == null ? 'mine' : 'shared'}-${gala.id}'),
       delay: Duration(milliseconds: 70 * (index > 5 ? 5 : index)),
@@ -1617,36 +1178,6 @@ class _HomeScreenState extends State<HomeScreen> {
                                   ),
                                 ],
                               ),
-                            )
-                          else if (shared.ownerId != me)
-                            SizedBox(
-                              width: 32,
-                              height: 28,
-                              child: PopupMenuButton<String>(
-                                padding: EdgeInsets.zero,
-                                icon: Icon(
-                                  Icons.more_horiz_rounded,
-                                  color: duo.muted,
-                                ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(16),
-                                ),
-                                onSelected: (value) async {
-                                  if (value == 'leave') {
-                                    await leaveGala(
-                                      context,
-                                      galaId: gala.id,
-                                      name: gala.name,
-                                    );
-                                  }
-                                },
-                                itemBuilder: (_) => const [
-                                  PopupMenuItem(
-                                    value: 'leave',
-                                    child: Text('Leave gala'),
-                                  ),
-                                ],
-                              ),
                             ),
                         ],
                       ),
@@ -1654,7 +1185,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       Text(
                         gala.name,
                         maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
+                        overflow: TextOverflow.fade,
                         style: duoText(
                           size: 19,
                           weight: FontWeight.w900,
@@ -1670,17 +1201,15 @@ class _HomeScreenState extends State<HomeScreen> {
                         Icons.location_on_rounded,
                         places.isEmpty
                             ? 'Location not set'
-                            : shortName(places[gala.primaryIndex].name),
+                            : places
+                                  .map((item) => shortName(item.name))
+                                  .join(' · '),
                       ),
                       if (gala.weather.isNotEmpty)
                         cardInfo(
                           weatherIconFor(gala.weatherCode),
                           gala.weather,
                         ),
-                      if (clashes.isNotEmpty) ...[
-                        const SizedBox(height: 8),
-                        ConflictBanner(clashes),
-                      ],
                       const SizedBox(height: 10),
                       Wrap(
                         spacing: 6,

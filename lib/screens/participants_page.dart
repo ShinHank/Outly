@@ -284,7 +284,7 @@ class _ParticipantsPageState extends State<ParticipantsPage> {
                 Text(
                   person.name,
                   maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                  overflow: TextOverflow.fade,
                   style: duoText(size: 17, weight: FontWeight.w900, color: duo.text),
                 ),
                 const SizedBox(height: 4),
@@ -300,7 +300,7 @@ class _ParticipantsPageState extends State<ParticipantsPage> {
                   Text(
                     'Not on Outly',
                     maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                    overflow: TextOverflow.fade,
                     style: duoText(size: 14, color: duo.muted),
                   ),
               ],

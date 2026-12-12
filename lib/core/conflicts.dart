@@ -4,21 +4,14 @@ import '../models/gala.dart';
 import '../widgets/duo.dart';
 import 'format.dart';
 
-/// One gala already on the user's schedule: one of their own, or a shared
-/// gala they joined (and did not pass on).
 class ScheduleEntry {
   const ScheduleEntry(this.gala, {this.shared = false});
   final Gala gala;
   final bool shared;
 }
 
-/// Everything currently on the user's schedule. The home screen keeps this
-/// up to date; the editor and the invitation cards read it to warn about
-/// double-booked days.
 final scheduleBook = ValueNotifier<List<ScheduleEntry>>(const []);
 
-/// Galas on the schedule whose days overlap [start]–[end] (inclusive).
-/// [excludeId] skips the gala being edited or the one being invited to.
 List<ScheduleEntry> findConflicts(
   DateTime start,
   DateTime? end, {
@@ -45,8 +38,6 @@ String conflictSummary(List<ScheduleEntry> conflicts) {
   return '"${first.name}" ($when)${more > 0 ? ' and $more more' : ''}';
 }
 
-/// Asks before booking a day that already has something. Returns true when
-/// the user wants to go ahead anyway; true right away when nothing clashes.
 Future<bool> confirmConflicts(
   BuildContext context,
   List<ScheduleEntry> conflicts, {
@@ -133,7 +124,6 @@ Future<bool> confirmConflicts(
   return ok == true;
 }
 
-/// A small orange warning row, shown under a date that is already booked.
 class ConflictBanner extends StatelessWidget {
   const ConflictBanner(this.conflicts, {super.key, this.prefix = 'Same day as'});
   final List<ScheduleEntry> conflicts;

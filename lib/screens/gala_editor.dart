@@ -6,7 +6,6 @@ import 'package:gal/gal.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:share_plus/share_plus.dart';
 
-import '../core/conflicts.dart';
 import '../core/capture.dart';
 import '../core/constants.dart';
 import '../core/format.dart';
@@ -714,15 +713,6 @@ class _GalaEditorState extends State<GalaEditor> {
       message('Give your gala a name first.');
       return;
     }
-    final clashes = findConflicts(date, endDate, excludeId: widget.gala?.id);
-    final go = await confirmConflicts(
-      context,
-      clashes,
-      title: 'This day is already booked',
-      proceedLabel: 'Save anyway',
-      cancelLabel: 'Change date',
-    );
-    if (!go || !mounted) return;
     setState(() => saving = true);
     var thumb = thumbnail;
     try {
@@ -750,7 +740,6 @@ class _GalaEditorState extends State<GalaEditor> {
         planStyle: planStyle,
         participantIds: selected.toList(),
         expenses: widget.gala?.expenses ?? const [],
-        createdAtMs: widget.gala?.createdAtMs,
       );
     for (final id in deletedPeople) {
       result = withoutParticipant(result, id);
@@ -806,6 +795,7 @@ class _GalaEditorState extends State<GalaEditor> {
     bool me = false,
     String uid = '',
     Color tone = Duo.blue,
+    VoidCallback? onDelete,
   }) =>
       Padding(
         padding: const EdgeInsets.only(bottom: 8),
@@ -825,6 +815,12 @@ class _GalaEditorState extends State<GalaEditor> {
                   ],
                 ),
               ),
+              if (onDelete != null)
+                IconButton(
+                  tooltip: 'Delete',
+                  icon: const Icon(Icons.delete_rounded, color: Duo.red),
+                  onPressed: onDelete,
+                ),
               Icon(
                 on ? Icons.check_circle_rounded : Icons.circle_outlined,
                 color: on ? Duo.green : Colors.grey,
@@ -889,22 +885,6 @@ class _GalaEditorState extends State<GalaEditor> {
                 ),
                 child: Text(dateRangeText(date, endDate)),
               ),
-            ),
-            ValueListenableBuilder<List<ScheduleEntry>>(
-              valueListenable: scheduleBook,
-              builder: (context, book, _) {
-                final clashes = findConflicts(
-                  date,
-                  endDate,
-                  excludeId: widget.gala?.id,
-                  from: book,
-                );
-                if (clashes.isEmpty) return const SizedBox.shrink();
-                return Padding(
-                  padding: const EdgeInsets.only(top: 10),
-                  child: ConflictBanner(clashes, prefix: 'Already booked:'),
-                );
-              },
             ),
           ]),
           section('Type of outing', [
@@ -1012,7 +992,7 @@ class _GalaEditorState extends State<GalaEditor> {
                             title: Text(
                               suggestion.name,
                               maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
+                              overflow: TextOverflow.fade,
                             ),
                             onTap: () {
                               addLocation(
@@ -1051,7 +1031,7 @@ class _GalaEditorState extends State<GalaEditor> {
                             child: Text(
                               place.name,
                               maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
+                              overflow: TextOverflow.fade,
                             ),
                           ),
                           if (primary)
@@ -1149,6 +1129,11 @@ class _GalaEditorState extends State<GalaEditor> {
                   uid: person.uid,
                   tone: Duo.tones[
                       (peopleList.indexOf(person) + 1) % Duo.tones.length],
+                  onDelete: () async {
+                    if (await confirmDeletePerson(person)) {
+                      await deletePerson(person);
+                    }
+                  },
                 ),
           ]),
           section('Plan image', [
@@ -1250,7 +1235,7 @@ class _GalaEditorState extends State<GalaEditor> {
                           Text(
                             'For ${shortName(place)} on ${dateText(date)}',
                             maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                            overflow: TextOverflow.fade,
                             style: TextStyle(color: context.muted, fontSize: 12),
                           ),
                       ],

@@ -137,7 +137,7 @@ class _Tile extends StatelessWidget {
           Text(
             subtitle,
             maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+            overflow: TextOverflow.fade,
             style: duoText(
               size: 13,
               weight: FontWeight.w700,

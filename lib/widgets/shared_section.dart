@@ -1,8 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
-import '../core/conflicts.dart';
-import '../core/format.dart';
 import '../models/cloud_models.dart';
 import '../services/cloud.dart';
 import '../services/sfx.dart';
@@ -36,28 +34,7 @@ class _Invitations extends StatefulWidget {
 class _InvitationsState extends State<_Invitations> {
   late final Stream<List<GroupInvite>> invites = Cloud.instance.myInvites();
 
-  List<ScheduleEntry> clashesFor(GroupInvite invite, List<ScheduleEntry> book) {
-    final start = invite.galaStart;
-    if (start == null) return const [];
-    return findConflicts(
-      start,
-      invite.galaEnd,
-      excludeId: invite.galaId,
-      from: book,
-    );
-  }
-
   Future<void> answer(GroupInvite invite, String rsvp) async {
-    if (rsvp != 'pass') {
-      final go = await confirmConflicts(
-        context,
-        clashesFor(invite, scheduleBook.value),
-        title: 'You are busy that day',
-        proceedLabel: rsvp == 'going' ? 'Join anyway' : 'Mark deciding',
-        cancelLabel: 'Not now',
-      );
-      if (!go || !mounted) return;
-    }
     final messenger = ScaffoldMessenger.of(context);
     Sfx.instance.play(switch (rsvp) {
       'going' => Sound.success,
@@ -93,8 +70,7 @@ class _InvitationsState extends State<_Invitations> {
   Widget build(BuildContext context) => StreamBuilder<List<GroupInvite>>(
     stream: invites,
     builder: (context, snap) {
-      final list = [...?snap.data]
-        ..sort((a, b) => b.createdAtMs.compareTo(a.createdAtMs));
+      final list = snap.data ?? const <GroupInvite>[];
       if (list.isEmpty) return const SizedBox.shrink();
       final duo = context.duo;
       return Padding(
@@ -163,7 +139,7 @@ class _InvitationsState extends State<_Invitations> {
                                     Text(
                                       list[i].galaName,
                                       maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
+                                      overflow: TextOverflow.fade,
                                       style: duoText(
                                         size: 18,
                                         weight: FontWeight.w900,
@@ -181,39 +157,10 @@ class _InvitationsState extends State<_Invitations> {
                                         color: duo.muted,
                                       ),
                                     ),
-                                    if (list[i].galaStart != null)
-                                      Padding(
-                                        padding: const EdgeInsets.only(top: 2),
-                                        child: Text(
-                                          '${shortDateRange(list[i].galaStart!, list[i].galaEnd)}'
-                                          ' · ${whenLabel(list[i].galaStart!, list[i].galaEnd)}',
-                                          style: duoText(
-                                            size: 13.5,
-                                            weight: FontWeight.w800,
-                                            color: duo.text,
-                                          ),
-                                        ),
-                                      ),
                                   ],
                                 ),
                               ),
                             ],
-                          ),
-                          ValueListenableBuilder<List<ScheduleEntry>>(
-                            valueListenable: scheduleBook,
-                            builder: (context, book, _) {
-                              final clashes = clashesFor(list[i], book);
-                              if (clashes.isEmpty) {
-                                return const SizedBox.shrink();
-                              }
-                              return Padding(
-                                padding: const EdgeInsets.only(top: 12),
-                                child: ConflictBanner(
-                                  clashes,
-                                  prefix: 'Heads up, you already have',
-                                ),
-                              );
-                            },
                           ),
                           const SizedBox(height: 14),
                           DuoButton(

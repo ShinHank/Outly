@@ -185,8 +185,8 @@ class _GroupChatTabState extends State<GroupChatTab> {
                   padding: const EdgeInsets.only(right: 8),
                   child: DuoChoice(
                     label: group.pollsOpen
-                        ? '📊 Start a poll'
-                        : '📊 Start a poll (needs ${SharedGala.pollMinPeople} people)',
+                        ? '📍 Propose a place'
+                        : '📍 Propose a place (needs ${SharedGala.pollMinPeople} people)',
                     dense: true,
                     selected: false,
                     onTap: () => openStartPoll(context, group),

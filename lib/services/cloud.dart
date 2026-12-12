@@ -6,7 +6,6 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 
-import '../core/format.dart';
 import '../firebase_options.dart';
 import '../models/cloud_models.dart';
 import '../models/gala.dart';
@@ -568,11 +567,6 @@ class Cloud {
     });
   }
 
-  Map<String, dynamic> _inviteDates(Gala gala) => {
-    'galaStart': gala.startDay.toIso8601String(),
-    'galaEnd': gala.lastDay.toIso8601String(),
-  };
-
   String _inviteId(String galaId, String email) =>
       '${galaId}_${email.trim().toLowerCase()}';
 
@@ -597,7 +591,6 @@ class Cloud {
       'invitedBy': me.uid,
       'invitedByName': who.name,
       'createdAtMs': DateTime.now().millisecondsSinceEpoch,
-      ..._inviteDates(gala.toGala()),
     });
   }
 
@@ -608,7 +601,6 @@ class Cloud {
   }) => _writeFriendInvite(
     galaId: gala.id,
     galaName: gala.name,
-    gala: gala.toGala(),
     friendUid: friend.uid,
     friendName: friend.name,
     role: role,
@@ -617,7 +609,6 @@ class Cloud {
   Future<void> _writeFriendInvite({
     required String galaId,
     required String galaName,
-    required Gala gala,
     required String friendUid,
     required String friendName,
     required String role,
@@ -635,7 +626,6 @@ class Cloud {
       'invitedBy': me.uid,
       'invitedByName': who.name,
       'createdAtMs': DateTime.now().millisecondsSinceEpoch,
-      ..._inviteDates(gala),
     });
   }
 
@@ -690,7 +680,6 @@ class Cloud {
         await _writeFriendInvite(
           galaId: gala.id,
           galaName: gala.name,
-          gala: gala,
           friendUid: friendUid,
           friendName: names[friendUid] ?? '',
           role: 'member',
@@ -711,7 +700,6 @@ class Cloud {
           'invitedBy': me,
           'invitedByName': who.name,
           'createdAtMs': DateTime.now().millisecondsSinceEpoch,
-          ..._inviteDates(gala),
         });
         sent++;
       }
@@ -721,30 +709,6 @@ class Cloud {
         }
         for (final i in invites) {
           if (i.uid == friendUid) await cancelInvite(i);
-        }
-      }
-      // Keep the dates on pending invites in step with the gala, so invitees
-      // see the right conflict warning after the owner moves the date.
-      for (final i in invites) {
-        if (i.declined ||
-            offList.contains(i.uid) ||
-            emailOff.contains(i.email.trim().toLowerCase())) {
-          continue;
-        }
-        final start = i.galaStart, end = i.galaEnd;
-        if (start != null &&
-            end != null &&
-            sameDay(start, gala.startDay) &&
-            sameDay(end, gala.lastDay)) {
-          continue;
-        }
-        try {
-          await _db
-              .collection('invites')
-              .doc(i.id)
-              .update(_inviteDates(gala));
-        } catch (e) {
-          debugPrint('[Outly Cloud] invite date refresh failed: $e');
         }
       }
       for (final email in emailOff) {
@@ -826,7 +790,6 @@ class Cloud {
         'color': who.color,
         'role': invite.role,
         'rsvp': rsvpValues.contains(rsvp) ? rsvp : 'going',
-        'joinedAtMs': DateTime.now().millisecondsSinceEpoch,
       },
     });
     batch.delete(_db.collection('invites').doc(invite.id));
@@ -900,9 +863,8 @@ class Cloud {
     return list;
   });
 
-  Map<String, dynamic> _voteJson(bool yes, String day) => {
+  Map<String, dynamic> _voteJson(bool yes) => {
     'yes': yes,
-    'day': yes ? day : '',
     'at': DateTime.now().millisecondsSinceEpoch,
   };
 
@@ -921,9 +883,10 @@ class Cloud {
       'lat': latitude,
       'lng': longitude,
       'website': website,
+      'day': day,
       'startedBy': me.uid,
       'startedByName': who.name,
-      'votes': {me.uid: _voteJson(true, day)},
+      'votes': {me.uid: _voteJson(true)},
       'status': 'open',
       'createdAt': FieldValue.serverTimestamp(),
     });
@@ -932,13 +895,12 @@ class Cloud {
   Future<void> castPollVote(
     String galaId,
     String pollId,
-    bool yes, {
-    String day = '',
-  }) async {
+    bool yes,
+  ) async {
     final me = uid;
     if (me == null) return;
     await _placePolls(galaId).doc(pollId).update({
-      'votes.$me': _voteJson(yes, day),
+      'votes.$me': _voteJson(yes),
     });
   }
 
@@ -965,16 +927,21 @@ class Cloud {
             (s.latitude - poll.latitude).abs() < 0.0005 &&
             (s.longitude - poll.longitude).abs() < 0.0005,
       );
+      final day = gala.isMultiDay ? poll.day : '';
       final data = {...group.data};
       if (!already) {
+        final stored = group.data['locations'];
+        final existing = gala.locations.isNotEmpty && stored is List
+            ? List<dynamic>.from(stored)
+            : stops.map((s) => s.toJson()).toList();
         data['locations'] = [
-          ...stops.map((s) => s.toJson()),
+          ...existing,
           GalaLocation(
             name: poll.name,
             latitude: poll.latitude,
             longitude: poll.longitude,
             website: poll.website,
-            date: gala.isMultiDay ? group.winningDay(poll) : '',
+            date: day,
           ).toJson(),
         ];
       }
@@ -988,7 +955,7 @@ class Cloud {
       tx.update(pollRef, {
         'status': 'added',
         'addedAtMs': now,
-        'addedDay': gala.isMultiDay ? group.winningDay(poll) : '',
+        'addedDay': day,
       });
       return true;
     });

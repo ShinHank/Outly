@@ -304,7 +304,7 @@ class _GalaCalendarPageState extends State<GalaCalendarPage> {
                       Text(
                         gala.name,
                         maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
+                        overflow: TextOverflow.fade,
                         style: duoText(
                           size: 18,
                           weight: FontWeight.w900,

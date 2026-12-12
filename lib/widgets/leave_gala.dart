@@ -4,13 +4,6 @@ import '../services/cloud.dart';
 import '../services/location_sharing.dart';
 import '../services/sfx.dart';
 
-/// Lets someone who was invited into a shared gala leave it.
-///
-/// Asks for confirmation, stops their live location sharing, then removes
-/// them from the gala's members. The gala disappears from their list on its
-/// own (the shared-galas stream updates) and they can be invited again later.
-///
-/// Returns true if the user left.
 Future<bool> leaveGala(
   BuildContext context, {
   required String galaId,

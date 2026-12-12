@@ -33,24 +33,9 @@ class Gala {
     this.planStyle = 0,
     this.participantIds = const [],
     this.expenses = const [],
-    int? createdAtMs,
   }) : savedStatus = status,
-       id = id ?? DateTime.now().microsecondsSinceEpoch.toString(),
-       createdAtMs =
-           createdAtMs ??
-           _createdFromId(id) ??
-           DateTime.now().millisecondsSinceEpoch;
+       id = id ?? DateTime.now().microsecondsSinceEpoch.toString();
   final String id;
-
-  /// When the gala was first created (ms since epoch). Older galas without
-  /// the field fall back to the timestamp encoded in their id.
-  final int createdAtMs;
-
-  static int? _createdFromId(String? id) {
-    final micros = int.tryParse(id ?? '');
-    if (micros == null || micros <= 0) return null;
-    return micros ~/ 1000;
-  }
   final String name;
   final DateTime date;
 
@@ -165,7 +150,6 @@ class Gala {
     planStyle: planStyle ?? this.planStyle,
     participantIds: participantIds ?? this.participantIds,
     expenses: expenses ?? this.expenses,
-    createdAtMs: createdAtMs,
   );
 
   Map<String, dynamic> toJson() => {
@@ -187,7 +171,6 @@ class Gala {
     'planStyle': planStyle,
     'participantIds': participantIds,
     'expenses': expenses.map((item) => item.toJson()).toList(),
-    'createdAtMs': createdAtMs,
   };
 
   factory Gala.fromJson(Map<String, dynamic> json) {
@@ -228,7 +211,6 @@ class Gala {
             (item) => Expense.fromJson((item as Map).cast<String, dynamic>()),
           )
           .toList(),
-      createdAtMs: (json['createdAtMs'] as num?)?.toInt(),
     );
   }
 }

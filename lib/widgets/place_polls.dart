@@ -28,8 +28,8 @@ Future<void> openStartPoll(BuildContext context, SharedGala group) async {
     messenger.showSnackBar(
       SnackBar(
         content: Text(
-          'Polls unlock when ${SharedGala.pollMinPeople} people are in '
-          'the plan. Right now there ${group.members.length == 1 ? 'is' : 'are'} '
+          'Proposing a place unlocks when ${SharedGala.pollMinPeople} people '
+          'are in the plan. Right now there ${group.members.length == 1 ? 'is' : 'are'} '
           '${group.members.length}.',
         ),
       ),
@@ -38,7 +38,7 @@ Future<void> openStartPoll(BuildContext context, SharedGala group) async {
   }
   if (!group.canPost(Cloud.instance.uid)) {
     messenger.showSnackBar(
-      const SnackBar(content: Text('View-only people can’t start polls.')),
+      const SnackBar(content: Text('View-only people can’t propose places.')),
     );
     return;
   }
@@ -120,7 +120,7 @@ class _StartPollSheetState extends State<_StartPollSheet> {
         (p) => near(p.latitude, p.longitude, place.latitude, place.longitude),
       )) {
         if (mounted) {
-          setState(() => note = 'That place already has a poll.');
+          setState(() => note = 'That place was already proposed.');
         }
         return;
       }
@@ -135,9 +135,9 @@ class _StartPollSheetState extends State<_StartPollSheet> {
       try {
         await Cloud.instance.sendMessage(
           galaId,
-          '📊 I started a poll for ${shortName(place.name)}'
+          '📍 I proposed ${shortName(place.name)}'
           '${day.isEmpty ? '' : ' on ${_dayLabel(day)}'}. '
-          'Vote on it at the top of the chat!',
+          'Tap I’m in or I’m out at the top of the chat!',
         );
       } catch (_) {}
       if (mounted) Navigator.pop(context);
@@ -163,20 +163,19 @@ class _StartPollSheetState extends State<_StartPollSheet> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Start a poll',
+            'Propose a place',
             style: duoText(size: 20, weight: FontWeight.w900),
           ),
           const SizedBox(height: 4),
           Text(
-            'The place is added to the plan once ${group.votesNeeded} of '
-            '${group.voters.length} people say yes '
-            '(${(SharedGala.pollShare * 100).round()}%).'
-            '${gala.isMultiDay ? ' The day with the most votes wins.' : ''}',
+            'You’re in automatically. The place is added to the plan once '
+            '${group.votesNeeded} of ${group.voters.length} people say '
+            'I’m in (${(SharedGala.pollShare * 100).round()}%).',
             style: TextStyle(color: context.muted, fontSize: 13),
           ),
           if (gala.isMultiDay) ...[
             const SizedBox(height: 12),
-            Text('Which day?', style: duoText(weight: FontWeight.w800)),
+            Text('Which day is it for?', style: duoText(weight: FontWeight.w800)),
             const SizedBox(height: 6),
             Wrap(
               spacing: 8,
@@ -258,7 +257,7 @@ class _StartPollSheetState extends State<_StartPollSheet> {
                     ),
                     trailing: saving
                         ? null
-                        : Icon(Icons.poll_rounded, color: context.muted),
+                        : Icon(Icons.add_location_alt_rounded, color: context.muted),
                     onTap: saving ? null : () => pick(place),
                   ),
               ],
@@ -294,7 +293,17 @@ class _PlacePollsPanelState extends State<PlacePollsPanel> {
             setState(() => polls = list);
             addWinners();
           },
-          onError: (Object e) => debugPrint('[Outly Polls] stream: $e'),
+          onError: (Object e) {
+            debugPrint('[Outly Polls] stream: $e');
+            if (!mounted) return;
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  'Could not load proposed places. ${Cloud.friendlyAuthError(e)}',
+                ),
+              ),
+            );
+          },
         );
   }
 
@@ -315,27 +324,39 @@ class _PlacePollsPanelState extends State<PlacePollsPanel> {
     for (final p in polls) {
       if (!group.isApproved(p) || !tried.add(p.id)) continue;
       try {
-        final day = group.winningDay(p);
+        final day = p.day;
         final added = await Cloud.instance.applyPlacePoll(group.id, p.id);
         if (added) {
           try {
             await Cloud.instance.sendMessage(
               group.id,
-              '📍 ${shortName(p.name)} won the poll with ${group.yesVotes(p)} '
-              'of ${group.voters.length} votes and was added to the plan'
+              '✅ ${shortName(p.name)} is happening! ${group.yesVotes(p)} '
+              'of ${group.voters.length} people are in and it was added to the plan'
               '${group.toGala().isMultiDay && day.isNotEmpty ? ' for ${_dayLabel(day)}' : ''}.',
             );
           } catch (_) {}
         }
       } catch (e) {
+        tried.remove(p.id);
         debugPrint('[Outly Polls] could not add ${p.id}: $e');
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'Could not add ${shortName(p.name)} to the plan. '
+                '${Cloud.friendlyAuthError(e)}',
+              ),
+            ),
+          );
+        }
+        break;
       }
     }
   }
 
-  Future<void> vote(PlacePoll p, bool yes, {String day = ''}) async {
+  Future<void> vote(PlacePoll p, bool yes) async {
     try {
-      await Cloud.instance.castPollVote(widget.group.id, p.id, yes, day: day);
+      await Cloud.instance.castPollVote(widget.group.id, p.id, yes);
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(
@@ -349,8 +370,8 @@ class _PlacePollsPanelState extends State<PlacePollsPanel> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Remove this poll?'),
-        content: Text('The poll for ${shortName(p.name)} will be deleted.'),
+        title: const Text('Remove this proposal?'),
+        content: Text('The proposal for ${shortName(p.name)} will be deleted.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
@@ -388,11 +409,11 @@ class _PlacePollsPanelState extends State<PlacePollsPanel> {
               padding: const EdgeInsets.fromLTRB(14, 8, 10, 8),
               child: Row(
                 children: [
-                  Icon(Icons.poll_rounded, color: context.brandColor),
+                  Icon(Icons.add_location_alt_rounded, color: context.brandColor),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      polls.length == 1 ? 'Poll' : 'Polls (${polls.length})',
+                      polls.length == 1 ? 'Proposed place' : 'Proposed places (${polls.length})',
                       style: duoText(size: 15, weight: FontWeight.w900),
                     ),
                   ),
@@ -422,7 +443,7 @@ class _PlacePollsPanelState extends State<PlacePollsPanel> {
                       mine: p.votes[me],
                       canVote: group.pollsOpen && group.canPost(me),
                       canRemove: p.startedBy == me || group.ownerId == me,
-                      onVote: (yes, day) => vote(p, yes, day: day),
+                      onVote: (yes) => vote(p, yes),
                       onRemove: () => remove(p),
                     ),
                 ],
@@ -449,7 +470,7 @@ class _PollCard extends StatelessWidget {
   final PollVote? mine;
   final bool canVote;
   final bool canRemove;
-  final void Function(bool yes, String day) onVote;
+  final void Function(bool yes) onVote;
   final VoidCallback onRemove;
 
   @override
@@ -460,7 +481,7 @@ class _PollCard extends StatelessWidget {
     final needed = group.votesNeeded;
     final lost = group.cannotPass(poll);
     final fraction = needed == 0 ? 0.0 : (yes / needed).clamp(0.0, 1.0);
-    final leading = gala.isMultiDay ? group.winningDay(poll) : '';
+    final day = gala.isMultiDay ? poll.day : '';
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: DuoCard(
@@ -483,7 +504,7 @@ class _PollCard extends StatelessWidget {
                 ),
                 if (canRemove)
                   IconButton(
-                    tooltip: 'Remove poll',
+                    tooltip: 'Remove proposal',
                     visualDensity: VisualDensity.compact,
                     onPressed: onRemove,
                     icon: Icon(Icons.close_rounded, color: context.muted),
@@ -491,7 +512,8 @@ class _PollCard extends StatelessWidget {
               ],
             ),
             Text(
-              'Started by ${poll.startedByName}',
+              'Proposed by ${poll.startedByName}'
+              '${day.isEmpty ? '' : ' · ${_dayLabel(day)}'}',
               style: TextStyle(color: context.muted, fontSize: 12),
             ),
             const SizedBox(height: 8),
@@ -507,8 +529,8 @@ class _PollCard extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               lost
-                  ? 'Can’t reach $needed yes votes'
-                  : '$yes of $needed yes votes needed '
+                  ? 'Not enough people can be in. Needs $needed.'
+                  : '$yes of $needed people in '
                         '(${group.voters.length} voters)',
               style: TextStyle(
                 color: lost ? Duo.red : context.muted,
@@ -516,56 +538,35 @@ class _PollCard extends StatelessWidget {
                 fontWeight: FontWeight.w700,
               ),
             ),
-            if (leading.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 2),
-                child: Text(
-                  'Leading day: ${_dayLabel(leading)}',
-                  style: TextStyle(
-                    color: context.muted,
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
             const SizedBox(height: 8),
             if (canVote)
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
+              Row(
                 children: [
-                  if (gala.isMultiDay)
-                    ...[
-                      for (final d in _daysOf(gala))
-                        DuoChoice(
-                          label: shortDate(d),
-                          dense: true,
-                          selected: mine?.yes == true && mine?.day == ymd(d),
-                          count: group.votesForDay(poll, ymd(d)),
-                          onTap: () => onVote(true, ymd(d)),
-                        ),
-                    ]
-                  else
-                    DuoChoice(
-                      label: 'Yes 👍',
+                  Expanded(
+                    child: DuoChoice(
+                      label: 'I’m in 🙌',
                       dense: true,
                       selected: mine?.yes == true,
                       count: yes,
-                      onTap: () => onVote(true, ''),
+                      onTap: () => onVote(true),
                     ),
-                  DuoChoice(
-                    label: 'No 👎',
-                    dense: true,
-                    selected: mine?.yes == false,
-                    count: no,
-                    onTap: () => onVote(false, ''),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: DuoChoice(
+                      label: 'I’m out 🙅',
+                      dense: true,
+                      selected: mine?.yes == false,
+                      count: no,
+                      onTap: () => onVote(false),
+                    ),
                   ),
                 ],
               )
             else
               Text(
                 !group.pollsOpen
-                    ? 'This poll is paused until ${SharedGala.pollMinPeople} people are in the plan.'
+                    ? 'Paused until ${SharedGala.pollMinPeople} people are in the plan.'
                     : 'View-only people can’t vote.',
                 style: TextStyle(color: context.muted, fontSize: 12.5),
               ),

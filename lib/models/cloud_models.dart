@@ -158,7 +158,6 @@ class GroupMember {
     required this.role,
     required this.colorValue,
     this.rsvp = 'going',
-    this.joinedAtMs = 0,
   });
   final String uid;
   final String name;
@@ -166,9 +165,6 @@ class GroupMember {
   final int colorValue;
 
   final String rsvp;
-
-  /// When this member accepted the invite (ms since epoch), 0 if unknown.
-  final int joinedAtMs;
 
   bool get isOwner => role == 'owner';
 
@@ -179,7 +175,6 @@ class GroupMember {
         role: map['role'] as String? ?? 'viewer',
         colorValue: (map['color'] as num?)?.toInt() ?? avatarColors.first,
         rsvp: rsvpValues.contains(map['rsvp']) ? map['rsvp'] as String : 'going',
-        joinedAtMs: (map['joinedAtMs'] as num?)?.toInt() ?? 0,
       );
 }
 
@@ -245,12 +240,6 @@ class SharedGala {
   String roleOf(String? uid) => member(uid)?.role ?? '';
   String rsvpOf(String? uid) => member(uid)?.rsvp ?? 'going';
 
-  /// When [uid] joined this gala; falls back to when the gala was created.
-  int joinedAtOf(String? uid) {
-    final joined = member(uid)?.joinedAtMs ?? 0;
-    return joined > 0 ? joined : toGala().createdAtMs;
-  }
-
   int countRsvp(String rsvp) => members.where((m) => m.rsvp == rsvp).length;
   bool canEdit(String? uid) => const ['owner', 'editor'].contains(roleOf(uid));
   bool canPost(String? uid) =>
@@ -273,42 +262,15 @@ class SharedGala {
   int noVotes(PlacePoll p) =>
       voters.where((m) => p.votes[m.uid]?.yes == false).length;
 
-  int votesForDay(PlacePoll p, String day) => voters
-      .where((m) => p.votes[m.uid]?.yes == true && p.votes[m.uid]?.day == day)
-      .length;
-
   bool isApproved(PlacePoll p) =>
       pollsOpen && voters.isNotEmpty && yesVotes(p) >= votesNeeded;
 
   bool cannotPass(PlacePoll p) => voters.length - noVotes(p) < votesNeeded;
-
-  String winningDay(PlacePoll p) {
-    final times = <String, List<int>>{};
-    for (final m in voters) {
-      final vote = p.votes[m.uid];
-      if (vote == null || !vote.yes || vote.day.isEmpty) continue;
-      times.putIfAbsent(vote.day, () => []).add(vote.at);
-    }
-    if (times.isEmpty) return '';
-    final most = times.values.map((t) => t.length).reduce((a, b) => a > b ? a : b);
-    String best = '';
-    int bestReached = 0;
-    for (final entry in times.entries) {
-      if (entry.value.length != most) continue;
-      final reached = entry.value.reduce((a, b) => a > b ? a : b);
-      if (best.isEmpty || reached < bestReached) {
-        best = entry.key;
-        bestReached = reached;
-      }
-    }
-    return best;
-  }
 }
 
 class PollVote {
-  const PollVote({required this.yes, this.day = '', this.at = 0});
+  const PollVote({required this.yes, this.at = 0});
   final bool yes;
-  final String day;
   final int at;
 }
 
@@ -319,6 +281,7 @@ class PlacePoll {
     required this.latitude,
     required this.longitude,
     required this.website,
+    required this.day,
     required this.startedBy,
     required this.startedByName,
     required this.votes,
@@ -330,6 +293,7 @@ class PlacePoll {
   final double latitude;
   final double longitude;
   final String website;
+  final String day;
   final String startedBy;
   final String startedByName;
   final Map<String, PollVote> votes;
@@ -347,7 +311,6 @@ class PlacePoll {
       } else if (value is Map) {
         votes[key as String] = PollVote(
           yes: value['yes'] == true,
-          day: value['day'] as String? ?? '',
           at: (value['at'] as num?)?.toInt() ?? 0,
         );
       }
@@ -358,6 +321,7 @@ class PlacePoll {
       latitude: (d['lat'] as num?)?.toDouble() ?? 0,
       longitude: (d['lng'] as num?)?.toDouble() ?? 0,
       website: d['website'] as String? ?? '',
+      day: d['day'] as String? ?? '',
       startedBy: d['startedBy'] as String? ?? d['proposedBy'] as String? ?? '',
       startedByName:
           d['startedByName'] as String? ??
@@ -381,9 +345,6 @@ class GroupInvite {
     this.uid = '',
     this.inviteeName = '',
     this.status = 'pending',
-    this.createdAtMs = 0,
-    this.galaStart,
-    this.galaEnd,
   });
   final String id;
   final String galaId;
@@ -396,13 +357,6 @@ class GroupInvite {
   final String inviteeName;
 
   final String status;
-
-  final int createdAtMs;
-
-  /// The gala's dates, copied onto the invite so the invitee can check for
-  /// conflicts before joining. Null on invites sent by older app versions.
-  final DateTime? galaStart;
-  final DateTime? galaEnd;
 
   bool get declined => status == 'declined';
   String get label => inviteeName.isNotEmpty
@@ -421,9 +375,6 @@ class GroupInvite {
       uid: d['uid'] as String? ?? '',
       inviteeName: d['inviteeName'] as String? ?? '',
       status: d['status'] as String? ?? 'pending',
-      createdAtMs: (d['createdAtMs'] as num?)?.toInt() ?? 0,
-      galaStart: DateTime.tryParse(d['galaStart'] as String? ?? ''),
-      galaEnd: DateTime.tryParse(d['galaEnd'] as String? ?? ''),
     );
   }
 }
