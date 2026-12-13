@@ -721,9 +721,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (iOwe.isNotEmpty) {
       final total = iOwe.fold<double>(0, (sum, t) => sum + t.amount);
       expenseValue = money(total);
-      expenseLabel = iOwe.length == 1
-          ? 'You owe'
-          : 'You owe ${iOwe.length} people';
+      expenseLabel = 'To be paid';
     } else if (owedToMe.isNotEmpty) {
       final total = owedToMe.fold<double>(0, (sum, t) => sum + t.amount);
       expenseValue = money(total);
@@ -785,15 +783,19 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                 ),
-                Text(
-                  label.toUpperCase(),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: duoText(
-                    size: 10.5,
-                    weight: FontWeight.w900,
-                    color: duo.muted,
-                    letterSpacing: 0.8,
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    label.toUpperCase(),
+                    maxLines: 1,
+                    softWrap: false,
+                    style: duoText(
+                      size: 10.5,
+                      weight: FontWeight.w900,
+                      color: duo.muted,
+                      letterSpacing: 0.8,
+                    ),
                   ),
                 ),
                 if (extra != null)
