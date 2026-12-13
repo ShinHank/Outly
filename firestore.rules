@@ -14,18 +14,14 @@ service cloud.firestore {
     function isOwner(id) { return signedIn() && galaData(id).ownerId == uid(); }
     function canPost(id) { return isMember(id) && roleOf(id) != 'viewer'; }
 
-    // Profiles are private to their owner. Groups show the name and colour
-    // copied onto the gala document instead.
     match /users/{userId} {
       allow read, write: if signedIn() && uid() == userId;
     }
 
     match /galas/{galaId} {
-      // resource == null lets the app ask "does this gala have a group yet?"
       allow get: if signedIn() && (resource == null || uid() in resource.data.memberIds);
       allow list: if signedIn() && uid() in resource.data.memberIds;
 
-      // Starting a group: you become its only member, as owner.
       allow create: if signedIn()
         && request.resource.data.ownerId == uid()
         && request.resource.data.memberIds == [uid()]
@@ -33,25 +29,20 @@ service cloud.firestore {
         && request.resource.data.members[uid()].role == 'owner';
 
       allow update: if signedIn() && (
-        // The owner can change anything except who owns the gala.
         (resource.data.ownerId == uid()
           && request.resource.data.ownerId == resource.data.ownerId)
 
-        // Editors can change the plan only.
         || (uid() in resource.data.members
           && resource.data.members[uid()].role == 'editor'
           && request.resource.data.diff(resource.data).affectedKeys()
               .hasOnly(['name', 'data', 'updatedBy', 'updatedAtMs']))
 
-        // Anyone in the group can update their own name and colour,
-        // but not their role.
         || (uid() in resource.data.memberIds
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members'])
           && request.resource.data.members.diff(resource.data.members)
               .affectedKeys().hasOnly([uid()])
           && request.resource.data.members[uid()].role == resource.data.members[uid()].role)
 
-        // Accepting an invitation: add yourself with the role in the invite.
         || (verified()
           && !(uid() in resource.data.memberIds)
           && request.resource.data.diff(resource.data).affectedKeys()
@@ -66,7 +57,6 @@ service cloud.firestore {
           && request.resource.data.members[uid()].role ==
               get(/databases/$(database)/documents/invites/$(galaId + '_' + myEmail())).data.role)
 
-        // Leaving: remove only yourself (the owner cannot leave).
         || (uid() in resource.data.memberIds
           && resource.data.ownerId != uid()
           && request.resource.data.diff(resource.data).affectedKeys()
@@ -93,15 +83,12 @@ service cloud.firestore {
 
       match /locations/{userId} {
         allow read: if isMember(galaId);
-        // Anyone in the group may share their OWN location, viewers included.
         allow create, update: if isMember(galaId) && uid() == userId;
         allow delete: if signedIn() && (uid() == userId || isOwner(galaId));
       }
     }
 
-    // Invite id is "<galaId>_<lowercase email>".
     match /invites/{inviteId} {
-      // invitedBy is the gala owner, so no extra lookup is needed.
       allow read: if signedIn() && (
         (verified() && resource.data.email == myEmail())
         || resource.data.invitedBy == uid());

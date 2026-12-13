@@ -1,16 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
+
 import '../lib/core/mascot_tips.dart';
 
 void main() {
-  // A Friday.
   final now = DateTime(2026, 12, 11, 17, 35);
 
-  String? tip(DateTime start, int code, {DateTime? last}) => galaTip(
-    start: start,
-    last: last ?? start,
-    weatherCode: code,
-    now: now,
-  );
+  String? tip(DateTime start, int code, {DateTime? last}) =>
+      galaTip(start: start, last: last ?? start, weatherCode: code, now: now);
 
   test('names the weekday for a gala this week', () {
     expect(

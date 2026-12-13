@@ -20,7 +20,6 @@ GalaLocation stop(
   date: date,
 );
 
-/// Shortest distance over every possible order, point 0 first.
 double bruteForceKm(List<RoutePoint> points) {
   var best = double.infinity;
   void walk(List<int> order, Set<int> left) {
@@ -39,7 +38,10 @@ double bruteForceKm(List<RoutePoint> points) {
 
 List<RoutePoint> randomPoints(Random rng, int n) => [
   for (var i = 0; i < n; i++)
-    RoutePoint(13.74 + rng.nextDouble() * 0.08, 121.03 + rng.nextDouble() * 0.08),
+    RoutePoint(
+      13.74 + rng.nextDouble() * 0.08,
+      121.03 + rng.nextDouble() * 0.08,
+    ),
 ];
 
 void main() {
@@ -108,10 +110,8 @@ void main() {
     expect(plan.stops.map((s) => s.name).take(2), ['Breakfast', 'Lunch']);
     expect(plan.stops.length, stops.length);
     expect(plan.afterKm, lessThanOrEqualTo(plan.beforeKm + 1e-9));
-    // The app re-sorts stops on display; the planned order must survive it.
     final shown = sortStops(plan.stops, start).map((s) => s.name).toList();
     expect(shown, plan.stops.map((s) => s.name).toList());
-    // Nearest to the last timed stop comes first among the free stops.
     expect(plan.stops[2].name, 'Near');
   });
 
@@ -127,7 +127,7 @@ void main() {
     final names = plan.stops.map((s) => s.name).toList();
     expect(names.take(3).toSet(), {'A1', 'A2', 'A3'});
     expect(names.skip(3).toSet(), {'B1', 'B2'});
-    expect(names.first, 'A1'); // no timed stops: first stop stays the start
+    expect(names.first, 'A1');
   });
 
   test('optimizeStops leaves small days alone', () {

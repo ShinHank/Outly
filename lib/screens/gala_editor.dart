@@ -227,6 +227,7 @@ class _GalaEditorState extends State<GalaEditor> {
     final picked = await showDuoDateRange(
       context,
       initial: DateTimeRange(start: start, end: end),
+      excludeId: widget.gala?.id,
       first: DateTime.now().subtract(const Duration(days: 365)),
       last: DateTime.now().add(const Duration(days: 730)),
     );

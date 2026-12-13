@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
+import '../core/conflicts.dart';
 import '../core/format.dart';
 import '../models/cloud_models.dart';
 import '../models/gala.dart';
@@ -101,7 +102,18 @@ class _HomeScreenState extends State<HomeScreen> {
     applyRemoteEdits();
   }
 
+  void syncScheduleBook() {
+    final me = Cloud.instance.uid;
+    scheduleBook.value = [
+      for (final gala in galas) ScheduleEntry(gala),
+      for (final group in groups)
+        if (me != null && group.ownerId != me)
+          ScheduleEntry(group.toGala(), shared: true),
+    ];
+  }
+
   Future<void> applyRemoteEdits() async {
+    syncScheduleBook();
     final me = Cloud.instance.uid;
     if (loading || me == null) {
       if (mounted) setState(() {});
@@ -127,6 +139,7 @@ class _HomeScreenState extends State<HomeScreen> {
       changed = true;
     }
     if (changed) await store.saveGalas(galas);
+    syncScheduleBook();
     if (mounted) setState(() {});
   }
 
@@ -181,6 +194,7 @@ class _HomeScreenState extends State<HomeScreen> {
       galas = [...galas]..[index] = gala;
     }
     await store.saveGalas(galas);
+    syncScheduleBook();
     await Reminders.schedule(gala);
     unawaited(syncToCloud(gala));
     if (mounted) setState(() {});
@@ -272,6 +286,7 @@ class _HomeScreenState extends State<HomeScreen> {
     Sfx.instance.play(Sound.remove);
     galas.removeWhere((item) => item.id == gala.id);
     await store.saveGalas(galas);
+    syncScheduleBook();
     await Reminders.cancel(gala.id);
     unawaited(Cloud.instance.stopGroupQuietly(gala.id));
     if (mounted) setState(() {});
