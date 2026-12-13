@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../models/gala.dart';
 import 'constants.dart';
 
 bool sameDay(DateTime a, DateTime b) =>
@@ -74,6 +75,16 @@ String shortName(String full) {
   final looksLikeNumber = RegExp(r'^[\d\s\-/]+$').hasMatch(first);
   if (looksLikeNumber && parts.length > 1) return '$first ${parts[1]}';
   return first;
+}
+
+/// The one location shown on cards: the primary stop, plus how many others.
+String primaryPlaceLabel(Gala gala) {
+  final places = gala.places;
+  if (places.isEmpty) return 'Location not set';
+  final index = gala.primaryIndex.clamp(0, places.length - 1);
+  var name = shortName(places[index].name);
+  if (name.length > 30) name = '${name.substring(0, 29).trimRight()}…';
+  return places.length > 1 ? '$name\n+${places.length - 1} more' : name;
 }
 
 String planFileName(String name) {

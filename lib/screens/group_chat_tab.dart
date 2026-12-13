@@ -314,7 +314,8 @@ class _Bubble extends StatelessWidget {
             bottomRight: Radius.circular(mine ? 4 : 16),
           ),
         ),
-        child: Column(
+        child: IntrinsicWidth(
+          child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (showName)
@@ -348,6 +349,7 @@ class _Bubble extends StatelessWidget {
               ),
             ),
           ],
+        ),
         ),
       ),
     );

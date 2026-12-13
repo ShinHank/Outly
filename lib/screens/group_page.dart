@@ -39,7 +39,7 @@ class _GroupPageState extends State<GroupPage> {
   }) => Scaffold(
     resizeToAvoidBottomInset: resizeForKeyboard,
     appBar: AppBar(
-      title: Text(widget.title, maxLines: 1, overflow: TextOverflow.fade, softWrap: false),
+      title: Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis, softWrap: false),
       bottom: bottom,
     ),
     body: body,
@@ -419,7 +419,7 @@ class _PeopleTab extends StatelessWidget {
                         child: Text(
                           '${rsvpLabels[m.rsvp]} · ${roleLabels[m.role] ?? m.role}',
                           maxLines: 1,
-                          overflow: TextOverflow.fade,
+                          overflow: TextOverflow.ellipsis,
                           softWrap: false,
                         ),
                       ),

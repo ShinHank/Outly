@@ -274,7 +274,6 @@ class _GalaCalendarPageState extends State<GalaCalendarPage> {
 
   Widget _tile(CalendarItem item) {
     final gala = item.gala;
-    final places = gala.places;
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: DuoCard(
@@ -304,7 +303,7 @@ class _GalaCalendarPageState extends State<GalaCalendarPage> {
                       Text(
                         gala.name,
                         maxLines: 2,
-                        overflow: TextOverflow.fade,
+                        overflow: TextOverflow.ellipsis,
                         style: duoText(
                           size: 18,
                           weight: FontWeight.w900,
@@ -318,11 +317,7 @@ class _GalaCalendarPageState extends State<GalaCalendarPage> {
                       ),
                       infoRow(
                         Icons.location_on_outlined,
-                        places.isEmpty
-                            ? 'Location not set'
-                            : places
-                                  .map((place) => shortName(place.name))
-                                  .join(' · '),
+                        primaryPlaceLabel(gala),
                       ),
                     ],
                   ),

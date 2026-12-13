@@ -534,7 +534,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
             child: Text(
               label,
               maxLines: 1,
-              overflow: TextOverflow.fade,
+              overflow: TextOverflow.ellipsis,
               style: duoText(
                 size: 14.5,
                 weight: highlight ? FontWeight.w900 : FontWeight.w700,

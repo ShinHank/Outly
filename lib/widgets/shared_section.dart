@@ -139,7 +139,7 @@ class _InvitationsState extends State<_Invitations> {
                                     Text(
                                       list[i].galaName,
                                       maxLines: 2,
-                                      overflow: TextOverflow.fade,
+                                      overflow: TextOverflow.ellipsis,
                                       style: duoText(
                                         size: 18,
                                         weight: FontWeight.w900,

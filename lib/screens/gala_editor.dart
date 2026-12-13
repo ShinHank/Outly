@@ -19,6 +19,7 @@ import '../services/api_service.dart';
 import '../services/local_store.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
+import '../widgets/duo_time_picker.dart';
 import '../widgets/auth_form.dart';
 import '../widgets/duo.dart';
 import '../widgets/duo_sheet.dart';
@@ -539,93 +540,21 @@ class _GalaEditorState extends State<GalaEditor> {
 
   Future<void> editWhen(int index) async {
     final old = locations[index];
-    var time = parseTime(old.time);
     var day = stopDay(old, date);
     if (day >= dayCount) day = dayCount - 1;
-
-    final saved = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setLocal) => AlertDialog(
-          title: Text(shortName(old.name), maxLines: 2),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (multiDay) ...[
-                  DropdownButtonFormField<int>(
-                    initialValue: day,
-                    decoration: const InputDecoration(
-                      labelText: 'Day',
-                      prefixIcon: Icon(Icons.event_outlined),
-                    ),
-                    items: [
-                      for (var i = 0; i < dayCount; i++)
-                        DropdownMenuItem(value: i, child: Text(dayLabel(i, date))),
-                    ],
-                    onChanged: (value) => setLocal(() => day = value ?? day),
-                  ),
-                  const SizedBox(height: 12),
-                ],
-                InkWell(
-                  borderRadius: BorderRadius.circular(16),
-                  onTap: () async {
-                    final picked = await showTimePicker(
-                      context: context,
-                      initialTime:
-                          time ?? const TimeOfDay(hour: 18, minute: 0),
-                      helpText: 'SELECT TIME',
-                      builder: (pickerContext, child) => MediaQuery(
-                        data: MediaQuery.of(pickerContext).copyWith(
-                          alwaysUse24HourFormat: false,
-                        ),
-                        child: child ?? const SizedBox.shrink(),
-                      ),
-                    );
-                    if (picked != null) setLocal(() => time = picked);
-                  },
-                  child: InputDecorator(
-                    decoration: InputDecoration(
-                      labelText: 'Time',
-                      prefixIcon: const Icon(Icons.access_time),
-                      suffixIcon: time == null
-                          ? null
-                          : IconButton(
-                              tooltip: 'Clear time',
-                              icon: const Icon(Icons.close),
-                              onPressed: () => setLocal(() => time = null),
-                            ),
-                    ),
-                    child: Text(
-                      time == null
-                          ? 'No time set'
-                          : timeLabel(formatTime(time!)),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(dialogContext, true),
-              child: const Text('Save'),
-            ),
-          ],
-        ),
-      ),
+    final result = await showDuoTimePicker(
+      context,
+      title: shortName(old.name),
+      initial: parseTime(old.time),
+      days: multiDay ? [for (var i = 0; i < dayCount; i++) dayLabel(i, date)] : null,
+      initialDay: day,
     );
-    if (saved != true || !mounted) return;
+    if (result == null || !mounted) return;
     updateStop(
       index,
       old.copyWith(
-        time: time == null ? '' : formatTime(time!),
-        date: day == 0 ? '' : ymd(addDays(date, day)),
+        time: result.time == null ? '' : formatTime(result.time!),
+        date: result.day == 0 ? '' : ymd(addDays(date, result.day)),
       ),
     );
   }
@@ -741,6 +670,7 @@ class _GalaEditorState extends State<GalaEditor> {
         planStyle: planStyle,
         participantIds: selected.toList(),
         expenses: widget.gala?.expenses ?? const [],
+        updatedAtMs: widget.gala?.updatedAtMs ?? 0,
       );
     for (final id in deletedPeople) {
       result = withoutParticipant(result, id);
@@ -993,7 +923,7 @@ class _GalaEditorState extends State<GalaEditor> {
                             title: Text(
                               suggestion.name,
                               maxLines: 2,
-                              overflow: TextOverflow.fade,
+                              overflow: TextOverflow.ellipsis,
                             ),
                             onTap: () {
                               addLocation(
@@ -1032,7 +962,7 @@ class _GalaEditorState extends State<GalaEditor> {
                             child: Text(
                               place.name,
                               maxLines: 2,
-                              overflow: TextOverflow.fade,
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
                           if (primary)
@@ -1177,18 +1107,23 @@ class _GalaEditorState extends State<GalaEditor> {
             Row(
               children: [
                 Expanded(
-                  child: FilledButton.icon(
+                  child: DuoButton(
+                    label: 'Share image',
+                    icon: Icons.ios_share_rounded,
+                    dense: true,
+                    expand: true,
                     onPressed: exportPlan,
-                    icon: const Icon(Icons.share_outlined),
-                    label: const Text('Share image'),
                   ),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: OutlinedButton.icon(
+                  child: DuoButton(
+                    label: 'Download',
+                    icon: Icons.download_rounded,
+                    kind: DuoButtonKind.secondary,
+                    dense: true,
+                    expand: true,
                     onPressed: downloadPlan,
-                    icon: const Icon(Icons.download_outlined),
-                    label: const Text('Download'),
                   ),
                 ),
               ],
@@ -1236,7 +1171,7 @@ class _GalaEditorState extends State<GalaEditor> {
                           Text(
                             'For ${shortName(place)} on ${dateText(date)}',
                             maxLines: 1,
-                            overflow: TextOverflow.fade,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(color: context.muted, fontSize: 12),
                           ),
                       ],

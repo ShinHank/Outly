@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -32,7 +33,13 @@ import 'group_page.dart';
 import 'participants_page.dart';
 import 'profile_page.dart';
 
-enum _Filter { all, upcoming, past }
+typedef _Entry = (Gala, SharedGala?);
+
+enum _Filter { all, upcoming, planning, past }
+
+enum _Sort { date, created, changed, name }
+
+enum _When { any, week, month }
 
 enum _Section { mine, shared }
 
@@ -51,6 +58,12 @@ class _HomeScreenState extends State<HomeScreen> {
   bool loading = true;
   _Filter filter = _Filter.all;
   _Section section = _Section.mine;
+  _Sort sort = _Sort.date;
+  bool flipOrder = false;
+  _When when = _When.any;
+  String? tagFilter;
+  bool filtersOpen = false;
+  final searchCtl = TextEditingController();
 
   List<SharedGala> groups = [];
   StreamSubscription<User?>? authSub;
@@ -89,6 +102,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    searchCtl.dispose();
     authSub?.cancel();
     groupsSub?.cancel();
     super.dispose();
@@ -180,7 +194,24 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  bool _sameContent(Gala a, Gala b) {
+    Map<String, dynamic> strip(Gala g) => {
+      ...g.toJson(),
+      'weather': '',
+      'weatherCode': 0,
+      'thumbnail': '',
+      'updatedAtMs': 0,
+    };
+    return jsonEncode(strip(a)) == jsonEncode(strip(b));
+  }
+
   Future<bool> saveGala(Gala gala) async {
+    final before = galas.indexWhere((item) => item.id == gala.id);
+    gala = gala.copyWith(
+      updatedAtMs: before == -1 || !_sameContent(galas[before], gala)
+          ? DateTime.now().millisecondsSinceEpoch
+          : galas[before].updatedAtMs,
+    );
     if (galas.any((item) => item.id != gala.id && item.overlaps(gala))) {
       message(
         'Another gala is already scheduled on ${dateRangeText(gala.date, gala.endDate)}.',
@@ -458,6 +489,67 @@ class _HomeScreenState extends State<HomeScreen> {
     ];
   }
 
+  bool _statusMatches(Gala g) => switch (filter) {
+    _Filter.all => true,
+    _Filter.upcoming => _isUpcoming(g),
+    _Filter.planning => _isUpcoming(g) && g.status == 'Planning',
+    _Filter.past => !_isUpcoming(g),
+  };
+
+  bool _whenMatches(Gala g) {
+    if (when == _When.any) return true;
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final end = addDays(today, when == _When.week ? 7 : 30);
+    return !g.lastDay.isBefore(today) && !g.startDay.isAfter(end);
+  }
+
+  int _changedMs(_Entry e) {
+    final shared = e.$2;
+    final own = e.$1.changedAtMs;
+    return shared != null && shared.updatedAtMs > own ? shared.updatedAtMs : own;
+  }
+
+  List<_Entry> arrange(List<_Entry> input) {
+    final q = searchCtl.text.trim().toLowerCase();
+    final tag = tagFilter?.toLowerCase();
+    final list = input.where((e) {
+      final g = e.$1;
+      if (!_statusMatches(g) || !_whenMatches(g)) return false;
+      if (tag != null && !g.tags.any((t) => t.toLowerCase() == tag)) {
+        return false;
+      }
+      if (q.isNotEmpty) {
+        final hay = [
+          g.name,
+          g.location,
+          for (final p in g.places) p.name,
+          ...g.tags,
+        ].join(' ').toLowerCase();
+        if (!hay.contains(q)) return false;
+      }
+      return true;
+    }).toList();
+    int byDate(_Entry a, _Entry b) {
+      final au = _isUpcoming(a.$1);
+      final bu = _isUpcoming(b.$1);
+      if (au != bu) return au ? -1 : 1;
+      return au ? a.$1.date.compareTo(b.$1.date) : b.$1.date.compareTo(a.$1.date);
+    }
+
+    final int Function(_Entry, _Entry) compare = switch (sort) {
+      _Sort.date => byDate,
+      _Sort.created => (_Entry a, _Entry b) =>
+          b.$1.createdAtMs.compareTo(a.$1.createdAtMs),
+      _Sort.changed => (_Entry a, _Entry b) =>
+          _changedMs(b).compareTo(_changedMs(a)),
+      _Sort.name => (_Entry a, _Entry b) =>
+          a.$1.name.toLowerCase().compareTo(b.$1.name.toLowerCase()),
+    };
+    list.sort(compare);
+    return flipOrder ? list.reversed.toList() : list;
+  }
+
   Widget dashboard() {
     final items = [...galas]..sort((a, b) => a.date.compareTo(b.date));
     final upcoming = items.where(_isUpcoming).toList();
@@ -466,35 +558,25 @@ class _HomeScreenState extends State<HomeScreen> {
       for (final g in groups)
         if (me != null && g.ownerId != me) g,
     ]..sort((a, b) => a.toGala().date.compareTo(b.toGala().date));
-    bool matches(Gala g) => switch (filter) {
-      _Filter.all => true,
-      _Filter.upcoming => _isUpcoming(g),
-      _Filter.past => !_isUpcoming(g),
-    };
-    final shown = switch (filter) {
-      _Filter.all => [
-        ...upcoming,
-        ...items.where((g) => !_isUpcoming(g)).toList().reversed,
-      ],
-      _Filter.upcoming => upcoming,
-      _Filter.past =>
-        items.where((g) => !_isUpcoming(g)).toList().reversed.toList(),
-    };
-    final sharedShown = [
-      for (final g in sharedGroups)
-        if (matches(g.toGala())) g,
-    ];
-    if (filter == _Filter.all) {
-      final live = sharedShown.where((g) => _isUpcoming(g.toGala())).toList();
-      final done = sharedShown
-          .where((g) => !_isUpcoming(g.toGala()))
-          .toList()
-          .reversed;
-      sharedShown
-        ..clear()
-        ..addAll(live)
-        ..addAll(done);
+    final tagPool = <String, String>{};
+    for (final g in [...galas, ...sharedGroups.map((s) => s.toGala())]) {
+      for (final t in g.tags) {
+        tagPool.putIfAbsent(t.toLowerCase(), () => t);
+      }
     }
+    final pickedTag = tagFilter;
+    if (pickedTag != null) tagPool.putIfAbsent(pickedTag.toLowerCase(), () => pickedTag);
+    final tags = tagPool.values.toList()
+      ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    final shown = [
+      for (final e in arrange([for (final g in items) (g, null)])) e.$1,
+    ];
+    final sharedShown = [
+      for (final e in arrange([
+        for (final g in sharedGroups) (g.toGala(), g),
+      ]))
+        e.$2!,
+    ];
     return RefreshIndicator(
       onRefresh: () {
         Sfx.instance.play(Sound.pop);
@@ -520,7 +602,7 @@ class _HomeScreenState extends State<HomeScreen> {
           const SizedBox(height: 14),
           DuoEntrance(
             delay: const Duration(milliseconds: 220),
-            child: filterChips(),
+            child: filterPanel(tags),
           ),
           const SizedBox(height: 16),
           if (section == _Section.mine) ...[
@@ -721,32 +803,253 @@ class _HomeScreenState extends State<HomeScreen> {
     ],
   );
 
-  Widget filterChips() {
-    const labels = {
-      _Filter.all: 'All',
-      _Filter.upcoming: 'Upcoming',
-      _Filter.past: 'Past',
-    };
-    return LayoutBuilder(
-      builder: (context, box) => SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minWidth: box.maxWidth),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              for (final entry in labels.entries) ...[
-                if (entry.key != labels.keys.first) const SizedBox(width: 10),
-                DuoChoice(
-                  label: entry.value,
-                  dense: true,
-                  selected: filter == entry.key,
-                  onTap: () => setState(() => filter = entry.key),
-                ),
-              ],
-            ],
+  static const _filterLabels = {
+    _Filter.all: 'All',
+    _Filter.upcoming: 'Upcoming',
+    _Filter.planning: 'Planning',
+    _Filter.past: 'Past',
+  };
+  static const _whenLabels = {
+    _When.any: 'Any time',
+    _When.week: 'Next 7 days',
+    _When.month: 'Next 30 days',
+  };
+  static const _sortLabels = {
+    _Sort.date: 'Date',
+    _Sort.created: 'Recently created',
+    _Sort.changed: 'Recently changed',
+    _Sort.name: 'Name',
+  };
+
+  String get _orderLabel => switch (sort) {
+    _Sort.date => flipOrder ? 'Latest first' : 'Soonest first',
+    _Sort.created || _Sort.changed => flipOrder ? 'Oldest first' : 'Newest first',
+    _Sort.name => flipOrder ? 'Z → A' : 'A → Z',
+  };
+
+  int get _activeFilters =>
+      (filter != _Filter.all ? 1 : 0) +
+      (when != _When.any ? 1 : 0) +
+      (tagFilter != null ? 1 : 0) +
+      (searchCtl.text.trim().isNotEmpty ? 1 : 0);
+
+  void _resetFilters() {
+    searchCtl.clear();
+    setState(() {
+      filter = _Filter.all;
+      when = _When.any;
+      tagFilter = null;
+      sort = _Sort.date;
+      flipOrder = false;
+    });
+  }
+
+  String _filterSummary() {
+    final parts = <String>[
+      if (filter != _Filter.all) _filterLabels[filter]!,
+      if (when != _When.any) _whenLabels[when]!,
+      if (tagFilter != null) '#$tagFilter',
+      if (searchCtl.text.trim().isNotEmpty) '“${searchCtl.text.trim()}”',
+      '${_sortLabels[sort]!} · $_orderLabel',
+    ];
+    return parts.join(' · ');
+  }
+
+  Widget _filterGroup(String label, List<Widget> chips) => Padding(
+    padding: const EdgeInsets.only(bottom: 14),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label.toUpperCase(),
+          style: duoText(
+            size: 11.5,
+            weight: FontWeight.w900,
+            color: context.duo.muted,
+            letterSpacing: 1.1,
           ),
         ),
+        const SizedBox(height: 8),
+        Wrap(spacing: 8, runSpacing: 8, children: chips),
+      ],
+    ),
+  );
+
+  Widget filterPanel(List<String> tags) {
+    final duo = context.duo;
+    final active = _activeFilters;
+    final dirty = active > 0 || sort != _Sort.date || flipOrder;
+    return DuoCard(
+      padding: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          InkWell(
+            borderRadius: BorderRadius.circular(20),
+            onTap: () => setState(() => filtersOpen = !filtersOpen),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+              child: Row(
+                children: [
+                  Icon(Icons.tune_rounded, color: context.brandColor),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Filter & sort',
+                          style: duoText(
+                            size: 16,
+                            weight: FontWeight.w900,
+                            color: duo.text,
+                          ),
+                        ),
+                        Text(
+                          _filterSummary(),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: duoText(
+                            size: 12.5,
+                            weight: FontWeight.w700,
+                            color: duo.muted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (active > 0)
+                    Container(
+                      margin: const EdgeInsets.only(right: 6),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: context.brandColor,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        '$active',
+                        style: duoText(
+                          size: 12.5,
+                          weight: FontWeight.w900,
+                          color: context.onBrand,
+                        ),
+                      ),
+                    ),
+                  AnimatedRotation(
+                    turns: filtersOpen ? 0.5 : 0,
+                    duration: const Duration(milliseconds: 200),
+                    child: Icon(Icons.expand_more_rounded, color: duo.muted),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOut,
+            alignment: Alignment.topCenter,
+            child: !filtersOpen
+                ? const SizedBox(width: double.infinity)
+                : Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 14),
+                          child: TextField(
+                            controller: searchCtl,
+                            onChanged: (_) => setState(() {}),
+                            textInputAction: TextInputAction.search,
+                            style: duoFieldStyle(context),
+                            decoration: duoInput(
+                              context,
+                              label: 'Search name, place or tag',
+                            ).copyWith(
+                              prefixIcon: const Icon(Icons.search_rounded),
+                              suffixIcon: searchCtl.text.isEmpty
+                                  ? null
+                                  : IconButton(
+                                      tooltip: 'Clear search',
+                                      icon: const Icon(Icons.close_rounded),
+                                      onPressed: () {
+                                        searchCtl.clear();
+                                        setState(() {});
+                                      },
+                                    ),
+                            ),
+                          ),
+                        ),
+                        _filterGroup('Show', [
+                          for (final e in _filterLabels.entries)
+                            DuoChoice(
+                              label: e.value,
+                              dense: true,
+                              selected: filter == e.key,
+                              onTap: () => setState(() => filter = e.key),
+                            ),
+                        ]),
+                        _filterGroup('When', [
+                          for (final e in _whenLabels.entries)
+                            DuoChoice(
+                              label: e.value,
+                              dense: true,
+                              selected: when == e.key,
+                              onTap: () => setState(() => when = e.key),
+                            ),
+                        ]),
+                        _filterGroup('Sort by', [
+                          for (final e in _sortLabels.entries)
+                            DuoChoice(
+                              label: e.value,
+                              dense: true,
+                              selected: sort == e.key,
+                              onTap: () => setState(() {
+                                sort = e.key;
+                                flipOrder = false;
+                              }),
+                            ),
+                          DuoChoice(
+                            label: '⇅ $_orderLabel',
+                            dense: true,
+                            selected: flipOrder,
+                            onTap: () => setState(() => flipOrder = !flipOrder),
+                          ),
+                        ]),
+                        if (tags.isNotEmpty)
+                          _filterGroup('Tag', [
+                            for (final t in tags)
+                              DuoChoice(
+                                label: t,
+                                dense: true,
+                                selected: tagFilter?.toLowerCase() == t.toLowerCase(),
+                                onTap: () => setState(
+                                  () => tagFilter =
+                                      tagFilter?.toLowerCase() == t.toLowerCase()
+                                      ? null
+                                      : t,
+                                ),
+                              ),
+                          ]),
+                        if (dirty)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 10),
+                            child: DuoButton(
+                              label: 'Reset filters',
+                              icon: Icons.restart_alt_rounded,
+                              kind: DuoButtonKind.secondary,
+                              dense: true,
+                              onPressed: _resetFilters,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+          ),
+        ],
       ),
     );
   }
@@ -988,7 +1291,7 @@ class _HomeScreenState extends State<HomeScreen> {
           child: Text(
             text,
             maxLines: 2,
-            overflow: TextOverflow.fade,
+            overflow: TextOverflow.ellipsis,
             style: duoText(
               size: 14.5,
               weight: FontWeight.w800,
@@ -1015,7 +1318,7 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Text(
                 next.name,
                 maxLines: 3,
-                overflow: TextOverflow.fade,
+                overflow: TextOverflow.ellipsis,
                 style: duoText(
                   size: 26,
                   weight: FontWeight.w900,
@@ -1036,9 +1339,7 @@ class _HomeScreenState extends State<HomeScreen> {
         if (places.isNotEmpty)
           heroLine(
             Icons.location_on_rounded,
-            places.length == 1
-                ? shortName(places.first.name)
-                : '${shortName(places.first.name)} +${places.length - 1} more',
+            primaryPlaceLabel(next),
           ),
         if (guests > 0)
           heroLine(Icons.people_alt_rounded, '${guests + 1} participants'),
@@ -1119,7 +1420,7 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Text(
               text,
               maxLines: 2,
-              overflow: TextOverflow.fade,
+              overflow: TextOverflow.ellipsis,
               style: duoText(
                 size: 13.5,
                 weight: FontWeight.w700,
@@ -1144,7 +1445,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget galaCard(Gala gala, int index, {SharedGala? shared}) {
     final duo = context.duo;
-    final places = gala.places;
     final me = Cloud.instance.uid;
     return DuoEntrance(
       key: ValueKey('${shared == null ? 'mine' : 'shared'}-${gala.id}'),
@@ -1206,7 +1506,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       Text(
                         gala.name,
                         maxLines: 2,
-                        overflow: TextOverflow.fade,
+                        overflow: TextOverflow.ellipsis,
                         style: duoText(
                           size: 19,
                           weight: FontWeight.w900,
@@ -1220,11 +1520,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                       cardInfo(
                         Icons.location_on_rounded,
-                        places.isEmpty
-                            ? 'Location not set'
-                            : places
-                                  .map((item) => shortName(item.name))
-                                  .join(' · '),
+                        primaryPlaceLabel(gala),
                       ),
                       if (gala.weather.isNotEmpty)
                         cardInfo(
