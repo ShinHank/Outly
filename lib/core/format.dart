@@ -77,14 +77,13 @@ String shortName(String full) {
   return first;
 }
 
-/// The one location shown on cards: the primary stop, plus how many others.
-String primaryPlaceLabel(Gala gala) {
+/// The one location shown on cards: the primary stop's name, and how many
+/// other stops there are (shown separately, on their own line).
+(String, int) primaryPlaceParts(Gala gala) {
   final places = gala.places;
-  if (places.isEmpty) return 'Location not set';
+  if (places.isEmpty) return ('Location not set', 0);
   final index = gala.primaryIndex.clamp(0, places.length - 1);
-  var name = shortName(places[index].name);
-  if (name.length > 30) name = '${name.substring(0, 29).trimRight()}…';
-  return places.length > 1 ? '$name\n+${places.length - 1} more' : name;
+  return (shortName(places[index].name), places.length - 1);
 }
 
 String planFileName(String name) {

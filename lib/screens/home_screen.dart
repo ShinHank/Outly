@@ -21,6 +21,7 @@ import '../theme/app_theme.dart';
 import '../theme/theme_controller.dart';
 import '../widgets/friend_requests.dart';
 import '../widgets/auth_form.dart';
+import '../widgets/common.dart' show placeRow;
 import '../widgets/duo.dart';
 import '../widgets/mascot.dart';
 import '../widgets/shared_section.dart';
@@ -212,12 +213,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ? DateTime.now().millisecondsSinceEpoch
           : galas[before].updatedAtMs,
     );
-    if (galas.any((item) => item.id != gala.id && item.overlaps(gala))) {
-      message(
-        'Another gala is already scheduled on ${dateRangeText(gala.date, gala.endDate)}.',
-      );
-      return false;
-    }
+    final clashes = findConflicts(gala.date, gala.endDate, excludeId: gala.id);
     final index = galas.indexWhere((item) => item.id == gala.id);
     if (index == -1) {
       galas = [...galas, gala];
@@ -229,6 +225,9 @@ class _HomeScreenState extends State<HomeScreen> {
     await Reminders.schedule(gala);
     unawaited(syncToCloud(gala));
     if (mounted) setState(() {});
+    if (clashes.isNotEmpty && mounted) {
+      message('Heads up: this overlaps with ${conflictSummary(clashes)}.');
+    }
     return true;
   }
 
@@ -1280,6 +1279,24 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Widget heroPlace(Gala gala) {
+    final (name, more) = primaryPlaceParts(gala);
+    return placeRow(
+      icon: Icons.location_on_rounded,
+      iconSize: 19,
+      iconColor: Colors.white.withValues(alpha: 0.9),
+      name: name,
+      more: more,
+      gap: 9,
+      style: duoText(size: 14.5, weight: FontWeight.w800, color: Colors.white),
+      moreStyle: duoText(
+        size: 13,
+        weight: FontWeight.w800,
+        color: Colors.white.withValues(alpha: 0.8),
+      ),
+    );
+  }
+
   Widget heroLine(IconData icon, String text) => Padding(
     padding: const EdgeInsets.only(top: 8),
     child: Row(
@@ -1337,10 +1354,7 @@ class _HomeScreenState extends State<HomeScreen> {
           shortDateRange(next.date, next.endDate),
         ),
         if (places.isNotEmpty)
-          heroLine(
-            Icons.location_on_rounded,
-            primaryPlaceLabel(next),
-          ),
+          heroPlace(next),
         if (guests > 0)
           heroLine(Icons.people_alt_rounded, '${guests + 1} participants'),
         const SizedBox(height: 18),
@@ -1434,6 +1448,26 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Widget cardPlace(Gala gala) {
+    final duo = context.duo;
+    final (name, more) = primaryPlaceParts(gala);
+    return placeRow(
+      icon: Icons.location_on_rounded,
+      iconSize: 17,
+      iconColor: duo.muted,
+      name: name,
+      more: more,
+      top: 6,
+      style: duoText(
+        size: 13.5,
+        weight: FontWeight.w700,
+        color: duo.text,
+        height: 1.2,
+      ),
+      moreStyle: duoText(size: 12.5, weight: FontWeight.w800, color: duo.muted),
+    );
+  }
+
   Widget statusTag(String status) => DuoTag(
     status,
     color: switch (status) {
@@ -1518,10 +1552,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         Icons.calendar_month_rounded,
                         '${dateRangeText(gala.date, gala.endDate)} · ${whenLabel(gala.date, gala.endDate)}',
                       ),
-                      cardInfo(
-                        Icons.location_on_rounded,
-                        primaryPlaceLabel(gala),
-                      ),
+                      cardPlace(gala),
                       if (gala.weather.isNotEmpty)
                         cardInfo(
                           weatherIconFor(gala.weatherCode),

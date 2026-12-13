@@ -315,9 +315,23 @@ class _GalaCalendarPageState extends State<GalaCalendarPage> {
                         Icons.calendar_month_outlined,
                         '${shortDateRange(gala.date, gala.endDate)} · ${whenLabel(gala.date, gala.endDate)}',
                       ),
-                      infoRow(
-                        Icons.location_on_outlined,
-                        primaryPlaceLabel(gala),
+                      Builder(
+                        builder: (context) {
+                          final (name, more) = primaryPlaceParts(gala);
+                          return placeRow(
+                            icon: Icons.location_on_outlined,
+                            iconSize: 18,
+                            iconColor: context.brandColor,
+                            name: name,
+                            more: more,
+                            style: const TextStyle(fontSize: 13.5),
+                            moreStyle: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: context.muted,
+                            ),
+                          );
+                        },
                       ),
                     ],
                   ),
