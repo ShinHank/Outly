@@ -206,7 +206,7 @@ Outly is a **collaboration between two teams**: the app team built the Outly mob
  
 - [Outly app repository](https://github.com/ShinHank/Outly)
 - [Data science collaboration repository](https://github.com/JobelynBandola/Outly)
-- [AI repository](https://github.com/JobelynBandola/Outly-AI)
+- [Outly AI integration repository](https://github.com/JobelynBandola/Outly-AI)
 - **Video presentation:** _Link to follow_
  
 <br clear="right">
