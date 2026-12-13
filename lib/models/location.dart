@@ -4,12 +4,21 @@ class LocationSuggestion {
     required this.latitude,
     required this.longitude,
     this.website = '',
+    this.area = '',
+    this.distanceKm,
   });
   final String name;
   final double latitude;
   final double longitude;
 
   final String website;
+
+  /// Neighbourhood / town the result sits in, used to tell look-alike
+  /// results apart (two branches of the same shop).
+  final String area;
+
+  /// Distance from the plan, when the search was biased to it.
+  final double? distanceKm;
 }
 
 class GalaLocation {

@@ -29,23 +29,51 @@ class GroupChatTab extends StatefulWidget {
   State<GroupChatTab> createState() => _GroupChatTabState();
 }
 
-class _GroupChatTabState extends State<GroupChatTab> {
+class _GroupChatTabState extends State<GroupChatTab>
+    with WidgetsBindingObserver {
   final input = TextEditingController();
   final focus = FocusNode();
   bool sending = false;
   late final Stream<List<ChatMessage>> messageStream =
       Cloud.instance.messages(widget.group.id);
 
+  bool keyboardWasUp = false;
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     focus.addListener(() {
       if (mounted) setState(() {});
     });
   }
 
+  // When the keyboard is closed with the back button the field keeps its
+  // focus, and the chat stayed lifted by a keyboard-sized gap (messages and
+  // input floating halfway up the screen). Drop the focus the moment the
+  // keyboard is gone so the layout always falls back to the full height.
+  @override
+  void didChangeMetrics() {
+    if (!mounted) return;
+    final up = View.of(context).viewInsets.bottom > 0;
+    if (keyboardWasUp && !up && focus.hasFocus) focus.unfocus();
+    keyboardWasUp = up;
+    setState(() {});
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed &&
+        mounted &&
+        View.of(context).viewInsets.bottom == 0 &&
+        focus.hasFocus) {
+      focus.unfocus();
+    }
+  }
+
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     focus.dispose();
     input.dispose();
     super.dispose();
@@ -128,7 +156,12 @@ class _GroupChatTabState extends State<GroupChatTab> {
     // The keyboard height is applied here, and only while the field has focus.
     final inset = focus.hasFocus ? MediaQuery.viewInsetsOf(context).bottom : 0.0;
     final keyboardOpen = inset > 0;
-    return AnimatedPadding(
+    // Tapping anywhere outside the field (including a leftover gap) drops the
+    // focus, which also drops the keyboard lift.
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onTap: () => focus.unfocus(),
+      child: AnimatedPadding(
       duration: const Duration(milliseconds: 120),
       curve: Curves.easeOut,
       padding: EdgeInsets.only(bottom: inset),
@@ -173,6 +206,7 @@ class _GroupChatTabState extends State<GroupChatTab> {
               }
               return ListView.builder(
                 reverse: true,
+                keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                 padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
                 itemCount: messages.length,
                 itemBuilder: (context, i) {
@@ -278,6 +312,7 @@ class _GroupChatTabState extends State<GroupChatTab> {
             ),
           ),
       ],
+      ),
       ),
     );
   }

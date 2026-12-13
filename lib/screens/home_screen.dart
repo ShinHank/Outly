@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../core/conflicts.dart';
+import '../core/constants.dart';
 import '../core/format.dart';
 import '../models/cloud_models.dart';
 import '../models/gala.dart';
@@ -671,7 +672,10 @@ class _HomeScreenState extends State<HomeScreen> {
     final temperature = parts.length > 1 ? parts[1] : parts.firstOrNull ?? '';
     final condition = parts.isNotEmpty ? parts.first : '';
     final rain = parts.length > 2 ? parts[2] : null;
-    final spent = next.expenses.fold<double>(0, (sum, e) => sum + e.amount);
+    // Only what the user paid themselves, not the whole group's spending.
+    final spent = next.expenses
+        .where((e) => e.paidBy == hostId)
+        .fold<double>(0, (sum, e) => sum + e.amount);
     return DuoCard(
       padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 4),
       onTap: () => openDetail(next),
@@ -693,7 +697,7 @@ class _HomeScreenState extends State<HomeScreen> {
             child: quickCell(
               Icons.account_balance_wallet_rounded,
               spent > 0 ? money(spent) : 'No expenses',
-              spent > 0 ? 'Spent so far' : 'Expenses',
+              spent > 0 ? 'You spent' : 'Expenses',
               Duo.green,
             ),
           ),

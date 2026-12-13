@@ -6,6 +6,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 
+import '../core/geo.dart';
 import '../firebase_options.dart';
 import '../models/cloud_models.dart';
 import '../models/gala.dart';
@@ -876,6 +877,11 @@ class Cloud {
     String website = '',
     String day = '',
   }) async {
+    if (latitude.abs() > 90 ||
+        longitude.abs() > 180 ||
+        (latitude == 0 && longitude == 0)) {
+      throw const FriendCodeException('That place has no valid location.');
+    }
     final me = user!;
     final who = await _identity();
     await _placePolls(galaId).add({
@@ -924,8 +930,8 @@ class Cloud {
       final stops = gala.locations.isNotEmpty ? gala.locations : gala.places;
       final already = stops.any(
         (s) =>
-            (s.latitude - poll.latitude).abs() < 0.0005 &&
-            (s.longitude - poll.longitude).abs() < 0.0005,
+            distanceKm(s.latitude, s.longitude, poll.latitude, poll.longitude) <
+            0.05,
       );
       final day = gala.isMultiDay ? poll.day : '';
       final data = {...group.data};

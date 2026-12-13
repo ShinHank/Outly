@@ -448,8 +448,8 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
     List<Participant> invited, [
     Expense? existing,
   ]) async {
-    if (invited.length < 2) {
-      message('Add participants first. Expenses are split between participants.');
+    if (invited.isEmpty) {
+      message('Expenses are managed by the host of this gala.');
       return;
     }
     final result = await showDialog<Expense>(
@@ -473,42 +473,48 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
     ),
   );
 
-  String expenseSummary() {
+  String expenseSummary({required bool group}) {
     final total = gala.expenses.fold<double>(0, (sum, e) => sum + e.amount);
     final buffer = StringBuffer()
       ..writeln('💸 ${gala.name} expenses')
       ..writeln();
     for (final e in gala.expenses) {
       buffer.writeln(
-        '• ${e.title}: ${money(e.amount)} (paid by ${nameOf(e.paidBy)})',
+        group
+            ? '• ${e.title}: ${money(e.amount)} (paid by ${nameOf(e.paidBy)})'
+            : '• ${e.title}: ${money(e.amount)}',
       );
     }
     buffer
       ..writeln()
       ..writeln('Total: ${money(total)}');
-    final transfers = settle(balances(gala.expenses));
-    buffer
-      ..writeln()
-      ..writeln(
-        transfers.isEmpty ? 'Everyone is settled up.' : 'Who owes who:',
-      );
-    for (final t in transfers) {
-      buffer.writeln(
-        '• ${nameOf(t.from)} owes ${nameOf(t.to)} ${money(t.amount)}',
-      );
+    if (group) {
+      final transfers = settle(balances(gala.expenses));
+      buffer
+        ..writeln()
+        ..writeln(
+          transfers.isEmpty ? 'Everyone is settled up.' : 'Who owes who:',
+        );
+      for (final t in transfers) {
+        buffer.writeln(
+          '• ${nameOf(t.from)} owes ${nameOf(t.to)} ${money(t.amount)}',
+        );
+      }
     }
     return buffer.toString().trimRight();
   }
 
-  Future<void> shareExpenses() async {
+  Future<void> shareExpenses({required bool group}) async {
     try {
-      await SharePlus.instance.share(ShareParams(text: expenseSummary()));
+      await SharePlus.instance.share(
+        ShareParams(text: expenseSummary(group: group)),
+      );
     } on Exception {
       message('Unable to share the summary.');
     }
   }
 
-  Widget expenseEmpty() => DuoCard(
+  Widget expenseEmpty({required bool group}) => DuoCard(
     padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
     child: SizedBox(
       width: double.infinity,
@@ -530,7 +536,9 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
           ),
           const SizedBox(height: 4),
           Text(
-            'Add what was paid and who it is split between.',
+            group
+                ? 'Add what was paid and who it is split between.'
+                : 'Add what you spend on this outing.',
             textAlign: TextAlign.center,
             style: duoText(
               size: 14,
@@ -544,7 +552,7 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
     ),
   );
 
-  Widget expenseTotal(double total) => DuoSurface(
+  Widget expenseTotal(double total, {String label = 'TOTAL SPENT'}) => DuoSurface(
     color: Duo.green,
     borderColor: Duo.green,
     lipColor: Duo.greenDeep,
@@ -558,7 +566,7 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'TOTAL SPENT',
+                label,
                 style: duoText(
                   size: 12,
                   weight: FontWeight.w900,
@@ -599,6 +607,14 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
   Widget expenseRow(List<Participant> invited, Expense e, {required bool last}) {
     final duo = context.duo;
     final ways = e.splitWith.length;
+    final group = invited.length > 1;
+    final detail = !group
+        ? 'Just you'
+        : e.isCustom
+        ? '${nameOf(e.paidBy)} paid · custom split'
+        : e.isPersonal
+        ? '${nameOf(e.paidBy)} paid · own expense'
+        : '${nameOf(e.paidBy)} paid · ÷ $ways';
     return Dismissible(
       key: ValueKey('expense-${e.id}'),
       direction: DismissDirection.endToStart,
@@ -630,7 +646,8 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
                     Text(
                       e.title,
                       maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                      softWrap: false,
+                      overflow: TextOverflow.fade,
                       style: duoText(
                         size: 16,
                         weight: FontWeight.w800,
@@ -639,9 +656,10 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '${nameOf(e.paidBy)} paid · ÷ $ways',
+                      detail,
                       maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                      softWrap: false,
+                      overflow: TextOverflow.fade,
                       style: duoText(
                         size: 13,
                         weight: FontWeight.w600,
@@ -707,15 +725,60 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
     );
   }
 
+  Widget myExpenseStat(String label, double value) => Expanded(
+    child: DuoCard(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      sound: null,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label.toUpperCase(),
+            style: duoText(
+              size: 11.5,
+              weight: FontWeight.w900,
+              color: context.duo.muted,
+              letterSpacing: 1.2,
+            ),
+          ),
+          const SizedBox(height: 4),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              money(value),
+              style: duoText(
+                size: 20,
+                weight: FontWeight.w900,
+                color: context.duo.text,
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+
   List<Widget> expenseWidgets(List<Participant> invited) {
     final expenses = gala.expenses;
+    final group = invited.length > 1;
     final total = expenses.fold<double>(0, (sum, e) => sum + e.amount);
     final transfers = settle(balances(expenses));
     return [
       if (expenses.isEmpty)
-        expenseEmpty()
+        expenseEmpty(group: group)
       else ...[
-        expenseTotal(total),
+        expenseTotal(total, label: group ? 'TOTAL SPENT' : 'YOU SPENT'),
+        if (group && !widget.shared) ...[
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              myExpenseStat('You paid', paidByPerson(expenses, hostId)),
+              const SizedBox(width: 10),
+              myExpenseStat('Your share', shareOf(expenses, hostId)),
+            ],
+          ),
+        ],
         const SizedBox(height: 14),
         DuoCard(
           padding: EdgeInsets.zero,
@@ -726,47 +789,49 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
             ],
           ),
         ),
-        const SizedBox(height: 22),
-        Text(
-          'Who owes who',
-          style: duoText(
-            size: 17,
-            weight: FontWeight.w900,
-            color: context.duo.text,
+        if (group) ...[
+          const SizedBox(height: 22),
+          Text(
+            'Who owes who',
+            style: duoText(
+              size: 17,
+              weight: FontWeight.w900,
+              color: context.duo.text,
+            ),
           ),
-        ),
-        const SizedBox(height: 10),
-        if (transfers.isEmpty)
-          DuoCard(
-            child: Row(
-              children: [
-                const DuoIconBadge(
-                  icon: Icons.check_rounded,
-                  color: Duo.green,
-                  size: 40,
-                ),
-                const SizedBox(width: 12),
-                Text(
-                  'Everyone is settled up.',
-                  style: duoText(
-                    size: 15.5,
-                    weight: FontWeight.w800,
-                    color: context.duo.text,
+          const SizedBox(height: 10),
+          if (transfers.isEmpty)
+            DuoCard(
+              child: Row(
+                children: [
+                  const DuoIconBadge(
+                    icon: Icons.check_rounded,
+                    color: Duo.green,
+                    size: 40,
                   ),
-                ),
-              ],
+                  const SizedBox(width: 12),
+                  Text(
+                    'Everyone is settled up.',
+                    style: duoText(
+                      size: 15.5,
+                      weight: FontWeight.w800,
+                      color: context.duo.text,
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else
+            DuoCard(
+              padding: EdgeInsets.zero,
+              child: Column(
+                children: [
+                  for (var i = 0; i < transfers.length; i++)
+                    owesRow(transfers[i], last: i == transfers.length - 1),
+                ],
+              ),
             ),
-          )
-        else
-          DuoCard(
-            padding: EdgeInsets.zero,
-            child: Column(
-              children: [
-                for (var i = 0; i < transfers.length; i++)
-                  owesRow(transfers[i], last: i == transfers.length - 1),
-              ],
-            ),
-          ),
+        ],
       ],
       const SizedBox(height: 14),
       Row(
@@ -789,7 +854,7 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
                 kind: DuoButtonKind.secondary,
                 dense: true,
                 expand: true,
-                onPressed: shareExpenses,
+                onPressed: () => shareExpenses(group: group),
               ),
             ),
           ],
