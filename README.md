@@ -175,7 +175,6 @@ Outly/
 ├── android/         # Android project files
 ├── docs/            # README GIFs, screenshots, and UI buttons
 ├── test/
-├── FIREBASE_SETUP.md
 └── pubspec.yaml
 ```
  
