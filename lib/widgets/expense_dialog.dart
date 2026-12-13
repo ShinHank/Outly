@@ -47,8 +47,9 @@ class _ExpenseDialogState extends State<ExpenseDialog> {
       text: existing == null
           ? ''
           : existing.amount == existing.amount.roundToDouble()
-          ? existing.amount.round().toString()
-          : existing.amount.toStringAsFixed(2),
+          ? groupDigits(existing.amount.round().toString())
+          : groupDigits(existing.amount.toStringAsFixed(2).split('.')[0]) +
+                '.${existing.amount.toStringAsFixed(2).split('.')[1]}',
     );
     paidBy = existing != null && ids.contains(existing.paidBy)
         ? existing.paidBy
@@ -73,7 +74,10 @@ class _ExpenseDialogState extends State<ExpenseDialog> {
   }
 
   static String _plain(double v) =>
-      v == v.roundToDouble() ? v.round().toString() : v.toStringAsFixed(2);
+      v == v.roundToDouble()
+      ? groupDigits(v.round().toString())
+      : groupDigits(v.toStringAsFixed(2).split('.')[0]) +
+            '.${v.toStringAsFixed(2).split('.')[1]}';
 
   String nameOf(String id) {
     for (final person in widget.people) {
@@ -199,6 +203,7 @@ class _ExpenseDialogState extends State<ExpenseDialog> {
             controller: shareField(id),
             textAlign: TextAlign.right,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            inputFormatters: const [MoneyInputFormatter()],
             style: duoText(color: duo.text),
             onChanged: (_) => setState(() => error = null),
             decoration: InputDecoration(
@@ -306,6 +311,7 @@ class _ExpenseDialogState extends State<ExpenseDialog> {
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
                 ),
+                inputFormatters: const [MoneyInputFormatter()],
                 style: duoText(color: duo.text),
                 onChanged: (_) => setState(() => error = null),
                 decoration: InputDecoration(

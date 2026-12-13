@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../models/gala.dart';
 import 'constants.dart';
@@ -8,7 +9,45 @@ bool sameDay(DateTime a, DateTime b) =>
 String dateText(DateTime d) => '${d.month}/${d.day}/${d.year}';
 String two(int n) => n.toString().padLeft(2, '0');
 String ymd(DateTime d) => '${d.year}-${two(d.month)}-${two(d.day)}';
-String money(double v) => '$currency${v.toStringAsFixed(2)}';
+String groupDigits(String digits) =>
+    digits.replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
+
+String money(double v) {
+  final fixed = v.abs().toStringAsFixed(2).split('.');
+  return '${v < 0 ? '-' : ''}$currency${groupDigits(fixed[0])}.${fixed[1]}';
+}
+
+class MoneyInputFormatter extends TextInputFormatter {
+  const MoneyInputFormatter();
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final raw = newValue.text.replaceAll(RegExp(r'[^0-9.]'), '');
+    final dot = raw.indexOf('.');
+    final whole = dot < 0 ? raw : raw.substring(0, dot);
+    var frac = dot < 0 ? null : raw.substring(dot + 1).replaceAll('.', '');
+    if (frac != null && frac.length > 2) frac = frac.substring(0, 2);
+    final text = groupDigits(whole) + (frac == null ? '' : '.$frac');
+    final cursor = newValue.selection.baseOffset.clamp(0, newValue.text.length);
+    final digitsBefore = newValue.text
+        .substring(0, cursor)
+        .replaceAll(RegExp(r'[^0-9.]'), '')
+        .length;
+    var offset = 0;
+    var seen = 0;
+    while (offset < text.length && seen < digitsBefore) {
+      if (text[offset] != ',') seen++;
+      offset++;
+    }
+    return TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: offset),
+    );
+  }
+}
 
 int daysUntil(DateTime d) {
   final now = DateTime.now();
