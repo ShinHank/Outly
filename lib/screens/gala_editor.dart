@@ -161,41 +161,6 @@ class _GalaEditorState extends State<GalaEditor> {
     });
   }
 
-  final deletedPeople = <String>{};
-
-  Future<bool> confirmDeletePerson(Participant person) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text('Delete ${person.name.isEmpty ? 'this person' : person.name}?'),
-        content: const Text(
-          'They will be removed from every gala participant list on this phone, '
-          'and any expenses split with them.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
-    );
-    return ok == true;
-  }
-
-  Future<void> deletePerson(Participant person) async {
-    setState(() {
-      deletedPeople.add(person.id);
-      peopleList.removeWhere((p) => p.id == person.id);
-      selected.remove(person.id);
-    });
-    await deleteParticipantEverywhere(LocalStore(), person);
-  }
-
   List<String> get guestNames => [
     myName,
     for (final person in peopleList)
@@ -651,7 +616,7 @@ class _GalaEditorState extends State<GalaEditor> {
     } on Exception {
     }
     if (!mounted) return;
-    var result = Gala(
+    final result = Gala(
         id: widget.gala?.id,
         name: name.text.trim(),
         date: date,
@@ -672,9 +637,6 @@ class _GalaEditorState extends State<GalaEditor> {
         expenses: widget.gala?.expenses ?? const [],
         updatedAtMs: widget.gala?.updatedAtMs ?? 0,
       );
-    for (final id in deletedPeople) {
-      result = withoutParticipant(result, id);
-    }
     Navigator.pop(context, result);
   }
 
@@ -726,7 +688,6 @@ class _GalaEditorState extends State<GalaEditor> {
     bool me = false,
     String uid = '',
     Color tone = Duo.blue,
-    VoidCallback? onDelete,
   }) =>
       Padding(
         padding: const EdgeInsets.only(bottom: 8),
@@ -746,12 +707,6 @@ class _GalaEditorState extends State<GalaEditor> {
                   ],
                 ),
               ),
-              if (onDelete != null)
-                IconButton(
-                  tooltip: 'Delete',
-                  icon: const Icon(Icons.delete_rounded, color: Duo.red),
-                  onPressed: onDelete,
-                ),
               Icon(
                 on ? Icons.check_circle_rounded : Icons.circle_outlined,
                 color: on ? Duo.green : Colors.grey,
@@ -1060,11 +1015,6 @@ class _GalaEditorState extends State<GalaEditor> {
                   uid: person.uid,
                   tone: Duo.tones[
                       (peopleList.indexOf(person) + 1) % Duo.tones.length],
-                  onDelete: () async {
-                    if (await confirmDeletePerson(person)) {
-                      await deletePerson(person);
-                    }
-                  },
                 ),
           ]),
           section('Plan image', [

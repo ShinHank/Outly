@@ -34,15 +34,17 @@ class ApiService {
     String query, {
     double? nearLat,
     double? nearLon,
+    bool bounded = false,
   }) => _guard(
     'searchLocations("$query")',
-    () => _searchLocations(query, nearLat, nearLon),
+    () => _searchLocations(query, nearLat, nearLon, bounded),
   );
 
   Future<List<LocationSuggestion>> _searchLocations(
     String query,
     double? nearLat,
     double? nearLon,
+    bool bounded,
   ) async {
     final params = <String, String>{
       'q': query,
@@ -57,7 +59,7 @@ class ApiService {
       const span = 0.45;
       params['viewbox'] =
           '${nearLon - span},${nearLat + span},${nearLon + span},${nearLat - span}';
-      params['bounded'] = '0';
+      params['bounded'] = bounded ? '1' : '0';
     }
     final uri = Uri.https('nominatim.openstreetmap.org', '/search', params);
     final response = await http

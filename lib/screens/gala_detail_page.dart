@@ -36,6 +36,7 @@ import '../services/people.dart';
 import '../widgets/person_avatar.dart';
 import '../widgets/expense_dialog.dart';
 import '../widgets/group_actions.dart';
+import '../widgets/leave_gala.dart';
 import '../widgets/mascot.dart';
 import '../widgets/plan_card.dart';
 import 'gala_editor.dart';
@@ -71,6 +72,7 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
   StreamSubscription<SharedGala?>? groupSub;
   StreamSubscription<List<Payment>>? paymentSub;
   SharedGala? cloudGala;
+  int seenRev = -1;
   List<Payment> payments = const [];
 
   @override
@@ -82,7 +84,25 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
           .group(gala.id)
           .listen(
             (value) {
-              if (mounted) setState(() => cloudGala = value);
+              if (!mounted) return;
+              final me = Cloud.instance.uid;
+              final fresh =
+                  value != null &&
+                  value.updatedAtMs != seenRev &&
+                  (value.updatedBy != me || value.viaVote);
+              setState(() {
+                cloudGala = value;
+                if (value != null) {
+                  if (fresh) {
+                    gala = Gala.fromJson({
+                      ...value.data,
+                      'thumbnail': gala.thumbnail,
+                      'participantIds': gala.participantIds,
+                    });
+                  }
+                  seenRev = value.updatedAtMs;
+                }
+              });
             },
             onError: (Object _) {},
           );
@@ -403,10 +423,35 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
               icon: Icons.image_rounded,
               color: accent,
             ),
+            if (canLeave) ...[
+              const SizedBox(height: 24),
+              DuoButton(
+                label: 'Leave gala',
+                icon: Icons.logout_rounded,
+                kind: DuoButtonKind.secondary,
+                expand: true,
+                onPressed: leave,
+              ),
+            ],
           ],
         ),
       ),
     );
+  }
+
+  bool get canLeave {
+    final shared = cloudGala;
+    final me = Cloud.instance.uid;
+    return widget.shared &&
+        shared != null &&
+        me != null &&
+        shared.ownerId != me &&
+        shared.member(me) != null;
+  }
+
+  Future<void> leave() async {
+    final left = await leaveGala(context, galaId: gala.id, name: gala.name);
+    if (left && mounted) Navigator.of(context).popUntil((r) => r.isFirst);
   }
 
   Widget planNote() => DuoCard(

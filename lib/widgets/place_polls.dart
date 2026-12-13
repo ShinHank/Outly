@@ -32,26 +32,22 @@ bool _sameSpot(
 }
 
 ({double lat, double lon})? _anchorOf(Gala gala, [String day = '']) {
-  var stops = gala.places;
+  final all = gala.places;
+  if (all.isEmpty) return null;
+  final primary = all[gala.primaryIndex.clamp(0, all.length - 1)];
+  var stop = primary;
   if (day.isNotEmpty) {
-    final onDay = stops.where((s) => s.date == day).toList();
-    if (onDay.isNotEmpty) stops = onDay;
+    final onDay = all.where((s) => s.date == day).toList();
+    if (onDay.isNotEmpty && !onDay.contains(primary)) stop = onDay.first;
   }
-  if (stops.isEmpty) return null;
-  var lat = 0.0;
-  var lon = 0.0;
-  for (final s in stops) {
-    lat += s.latitude;
-    lon += s.longitude;
-  }
-  return (lat: lat / stops.length, lon: lon / stops.length);
+  return (lat: stop.latitude, lon: stop.longitude);
 }
 
 String _resultLine(LocationSuggestion p) {
   final parts = <String>[];
   if (p.area.isNotEmpty && p.area != shortName(p.name)) parts.add(p.area);
   final km = p.distanceKm;
-  if (km != null) parts.add('${distanceLabel(km)} from plan');
+  if (km != null) parts.add('${distanceLabel(km)} from main location');
   return parts.join(' · ');
 }
 
@@ -125,11 +121,19 @@ class _StartPollSheetState extends State<_StartPollSheet> {
     });
     try {
       final a = _anchorOf(gala, day);
-      final found = await api.searchLocations(
+      var found = await api.searchLocations(
         text,
         nearLat: a?.lat,
         nearLon: a?.lon,
+        bounded: a != null,
       );
+      if (found.isEmpty && a != null) {
+        found = await api.searchLocations(
+          text,
+          nearLat: a.lat,
+          nearLon: a.lon,
+        );
+      }
       if (!mounted) return;
       setState(() {
         results = found;
