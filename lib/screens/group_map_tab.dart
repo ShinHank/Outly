@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../core/constants.dart';
 import '../core/geo.dart';
@@ -52,6 +53,22 @@ class _GroupMapTabState extends State<GroupMapTab> {
     );
   }
 
+  Future<void> openInMaps(SharedLocation loc) async {
+    final uri = Uri.https('www.google.com', '/maps/search/', {
+      'api': '1',
+      'query': '${loc.latitude},${loc.longitude}',
+    });
+    try {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Could not open maps.')));
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final me = Cloud.instance.uid;
@@ -95,9 +112,20 @@ class _GroupMapTabState extends State<GroupMapTab> {
                           ),
                           const SizedBox(width: 10),
                           Expanded(
-                            child: const Text(
-                              'Share my location',
-                              style: TextStyle(fontWeight: FontWeight.w800),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'Share my location',
+                                  style: TextStyle(fontWeight: FontWeight.w800),
+                                ),
+                                Text(
+                                  sharer.isSharing(widget.group.id)
+                                      ? 'Visible to this group, even when you close this screen or leave the app. Stops after 12 hours.'
+                                      : 'Off. Nobody can see where you are.',
+                                  style: TextStyle(color: context.muted, fontSize: 12),
+                                ),
+                              ],
                             ),
                           ),
                           if (sharer.starting)
@@ -279,6 +307,11 @@ class _GroupMapTabState extends State<GroupMapTab> {
                               style: const TextStyle(fontWeight: FontWeight.w700),
                             ),
                             subtitle: Text(_subtitle(l, people, me)),
+                            trailing: IconButton(
+                              tooltip: 'Open in maps',
+                              icon: Icon(Icons.directions_outlined, color: context.brandColor),
+                              onPressed: () => openInMaps(l),
+                            ),
                             onTap: () => mapController.move(LatLng(l.latitude, l.longitude), 16),
                           ),
                       ],

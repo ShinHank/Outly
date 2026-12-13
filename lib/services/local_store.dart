@@ -22,8 +22,6 @@ class LocalStore {
           )
           .toList();
 
-  /// Friends (people with the app) belong to the signed-in account and are
-  /// stored per user id; manually added people stay on the device.
   String? get _friendsKey {
     final uid = Cloud.instance.uid;
     return uid == null || uid.isEmpty ? null : 'friends_$uid';
@@ -31,8 +29,6 @@ class LocalStore {
 
   Future<List<Participant>> participants() async {
     final prefs = await SharedPreferences.getInstance();
-    // Friends saved by older versions lived in this list; drop them so they
-    // never show up without (or under the wrong) account.
     final manual = _decode(
       prefs.getString('participants'),
     ).where((p) => !p.hasApp).toList();

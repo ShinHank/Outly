@@ -48,7 +48,6 @@ Future<void> openPlacePage(
   }
 }
 
-/// Asks before leaving the app, instead of redirecting straight to the web.
 Future<void> confirmOpenPlacePage(
   BuildContext context, {
   required ApiService api,

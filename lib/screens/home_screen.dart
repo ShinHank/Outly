@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
+import '../core/conflicts.dart';
 import '../core/format.dart';
 import '../models/cloud_models.dart';
 import '../models/gala.dart';
@@ -101,7 +102,18 @@ class _HomeScreenState extends State<HomeScreen> {
     applyRemoteEdits();
   }
 
+  void syncScheduleBook() {
+    final me = Cloud.instance.uid;
+    scheduleBook.value = [
+      for (final gala in galas) ScheduleEntry(gala),
+      for (final group in groups)
+        if (me != null && group.ownerId != me)
+          ScheduleEntry(group.toGala(), shared: true),
+    ];
+  }
+
   Future<void> applyRemoteEdits() async {
+    syncScheduleBook();
     final me = Cloud.instance.uid;
     if (loading || me == null) {
       if (mounted) setState(() {});
@@ -109,7 +121,9 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     var changed = false;
     for (final group in groups) {
-      if (group.ownerId != me || group.updatedBy == me) continue;
+      if (group.ownerId != me || (group.updatedBy == me && !group.viaVote)) {
+        continue;
+      }
       if (appliedRev[group.id] == group.updatedAtMs) continue;
       final index = galas.indexWhere((item) => item.id == group.id);
       if (index == -1) continue;
@@ -125,6 +139,7 @@ class _HomeScreenState extends State<HomeScreen> {
       changed = true;
     }
     if (changed) await store.saveGalas(galas);
+    syncScheduleBook();
     if (mounted) setState(() {});
   }
 
@@ -179,6 +194,7 @@ class _HomeScreenState extends State<HomeScreen> {
       galas = [...galas]..[index] = gala;
     }
     await store.saveGalas(galas);
+    syncScheduleBook();
     await Reminders.schedule(gala);
     unawaited(syncToCloud(gala));
     if (mounted) setState(() {});
@@ -270,6 +286,7 @@ class _HomeScreenState extends State<HomeScreen> {
     Sfx.instance.play(Sound.remove);
     galas.removeWhere((item) => item.id == gala.id);
     await store.saveGalas(galas);
+    syncScheduleBook();
     await Reminders.cancel(gala.id);
     unawaited(Cloud.instance.stopGroupQuietly(gala.id));
     if (mounted) setState(() {});
@@ -710,20 +727,26 @@ class _HomeScreenState extends State<HomeScreen> {
       _Filter.upcoming: 'Upcoming',
       _Filter.past: 'Past',
     };
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: [
-          for (final entry in labels.entries) ...[
-            DuoChoice(
-              label: entry.value,
-              dense: true,
-              selected: filter == entry.key,
-              onTap: () => setState(() => filter = entry.key),
-            ),
-            const SizedBox(width: 10),
-          ],
-        ],
+    return LayoutBuilder(
+      builder: (context, box) => SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minWidth: box.maxWidth),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              for (final entry in labels.entries) ...[
+                if (entry.key != labels.keys.first) const SizedBox(width: 10),
+                DuoChoice(
+                  label: entry.value,
+                  dense: true,
+                  selected: filter == entry.key,
+                  onTap: () => setState(() => filter = entry.key),
+                ),
+              ],
+            ],
+          ),
+        ),
       ),
     );
   }

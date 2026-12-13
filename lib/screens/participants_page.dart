@@ -4,10 +4,12 @@ import 'package:flutter/material.dart';
 
 import '../models/cloud_models.dart';
 import '../models/participant.dart';
+import '../services/avatar_directory.dart';
 import '../services/cloud.dart';
 import '../services/local_store.dart';
 import '../services/people.dart';
 import '../widgets/add_people_sheet.dart';
+import '../widgets/auth_form.dart';
 import '../widgets/common.dart';
 import '../widgets/duo.dart';
 import '../widgets/friend_requests.dart';
@@ -253,6 +255,39 @@ class _ParticipantsPageState extends State<ParticipantsPage> {
     );
   }
 
+  Widget personAvatar(Participant person, Color tone) {
+    final letter = Container(
+      width: 48,
+      height: 48,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: tone,
+        shape: BoxShape.circle,
+        boxShadow: [
+          BoxShadow(color: duoShade(tone), offset: const Offset(0, 3)),
+        ],
+      ),
+      child: Text(
+        person.name.isEmpty ? '?' : person.name[0].toUpperCase(),
+        style: duoText(size: 20, weight: FontWeight.w900, color: Colors.white),
+      ),
+    );
+    if (!person.hasApp) return letter;
+    final directory = AvatarDirectory.instance..start();
+    return ListenableBuilder(
+      listenable: directory,
+      builder: (context, _) {
+        final value = directory.friend(person.uid);
+        if (value == null) return letter;
+        return SizedBox(
+          width: 48,
+          height: 48,
+          child: Avatar(name: person.name, colorValue: value, radius: 24),
+        );
+      },
+    );
+  }
+
   Widget personCard(BuildContext context, Participant person, Color tone) {
     final duo = context.duo;
     return DuoCard(
@@ -260,22 +295,7 @@ class _ParticipantsPageState extends State<ParticipantsPage> {
       onTap: () => edit(person),
       child: Row(
         children: [
-          Container(
-            width: 48,
-            height: 48,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: tone,
-              shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(color: duoShade(tone), offset: const Offset(0, 3)),
-              ],
-            ),
-            child: Text(
-              person.name.isEmpty ? '?' : person.name[0].toUpperCase(),
-              style: duoText(size: 20, weight: FontWeight.w900, color: Colors.white),
-            ),
-          ),
+          personAvatar(person, tone),
           const SizedBox(width: 14),
           Expanded(
             child: Column(

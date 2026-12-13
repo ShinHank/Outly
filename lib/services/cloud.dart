@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart';
 import '../firebase_options.dart';
 import '../models/cloud_models.dart';
 import '../models/gala.dart';
+import '../models/location.dart';
 import '../models/participant.dart';
 
 class FriendCodeException implements Exception {
@@ -505,6 +506,7 @@ class Cloud {
         'data': _galaData(gala),
         'updatedBy': me,
         'updatedAtMs': DateTime.now().millisecondsSinceEpoch,
+        'viaVote': false,
       });
     } on FirebaseException catch (e) {
       if (e.code != 'not-found' && e.code != 'permission-denied') {
@@ -517,7 +519,7 @@ class Cloud {
 
   Future<void> stopGroup(String galaId) async {
     final ref = _gala(galaId);
-    for (final name in const ['messages', 'locations']) {
+    for (final name in const ['messages', 'locations', 'placeVotes']) {
       while (true) {
         final snap = await ref.collection(name).limit(400).get();
         if (snap.docs.isEmpty) break;
@@ -848,5 +850,114 @@ class Cloud {
     } catch (e) {
       debugPrint('[Outly Cloud] stop sharing failed: $e');
     }
+  }
+
+  CollectionReference<Map<String, dynamic>> _placePolls(String galaId) =>
+      _gala(galaId).collection('placeVotes');
+
+  Stream<List<PlacePoll>> placePolls(String galaId) => _placePolls(
+    galaId,
+  ).where('status', isEqualTo: 'open').snapshots().map((snap) {
+    final list = snap.docs.map(PlacePoll.fromDoc).toList()
+      ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    return list;
+  });
+
+  Map<String, dynamic> _voteJson(bool yes) => {
+    'yes': yes,
+    'at': DateTime.now().millisecondsSinceEpoch,
+  };
+
+  Future<void> startPlacePoll(
+    String galaId, {
+    required String name,
+    required double latitude,
+    required double longitude,
+    String website = '',
+    String day = '',
+  }) async {
+    final me = user!;
+    final who = await _identity();
+    await _placePolls(galaId).add({
+      'name': name,
+      'lat': latitude,
+      'lng': longitude,
+      'website': website,
+      'day': day,
+      'startedBy': me.uid,
+      'startedByName': who.name,
+      'votes': {me.uid: _voteJson(true)},
+      'status': 'open',
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  Future<void> castPollVote(
+    String galaId,
+    String pollId,
+    bool yes,
+  ) async {
+    final me = uid;
+    if (me == null) return;
+    await _placePolls(galaId).doc(pollId).update({
+      'votes.$me': _voteJson(yes),
+    });
+  }
+
+  Future<void> removePlacePoll(String galaId, String pollId) =>
+      _placePolls(galaId).doc(pollId).delete();
+
+  Future<bool> applyPlacePoll(String galaId, String pollId) async {
+    final me = uid;
+    if (me == null) return false;
+    final galaRef = _gala(galaId);
+    final pollRef = _placePolls(galaId).doc(pollId);
+    return _db.runTransaction<bool>((tx) async {
+      final galaDoc = await tx.get(galaRef);
+      final pollDoc = await tx.get(pollRef);
+      if (!galaDoc.exists || !pollDoc.exists) return false;
+      final group = SharedGala.fromDoc(galaDoc);
+      final poll = PlacePoll.fromDoc(pollDoc);
+      if (!poll.isOpen || !group.isApproved(poll)) return false;
+
+      final gala = group.toGala();
+      final stops = gala.locations.isNotEmpty ? gala.locations : gala.places;
+      final already = stops.any(
+        (s) =>
+            (s.latitude - poll.latitude).abs() < 0.0005 &&
+            (s.longitude - poll.longitude).abs() < 0.0005,
+      );
+      final day = gala.isMultiDay ? poll.day : '';
+      final data = {...group.data};
+      if (!already) {
+        final stored = group.data['locations'];
+        final existing = gala.locations.isNotEmpty && stored is List
+            ? List<dynamic>.from(stored)
+            : stops.map((s) => s.toJson()).toList();
+        data['locations'] = [
+          ...existing,
+          GalaLocation(
+            name: poll.name,
+            latitude: poll.latitude,
+            longitude: poll.longitude,
+            website: poll.website,
+            date: day,
+          ).toJson(),
+        ];
+      }
+      final now = DateTime.now().millisecondsSinceEpoch;
+      tx.update(galaRef, {
+        'data': data,
+        'updatedBy': me,
+        'updatedAtMs': now,
+        'viaVote': true,
+      });
+      tx.update(pollRef, {
+        'status': 'added',
+        'addedAtMs': now,
+        'addedDay': day,
+      });
+      return true;
+    });
   }
 }

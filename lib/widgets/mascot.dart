@@ -278,55 +278,83 @@ class OutlySplash extends StatelessWidget {
   const OutlySplash({super.key, this.message = 'Finding your plans…'});
   final String message;
 
+  static const _blue = Color(0xFF1CB0F6);
+
   @override
-  Widget build(BuildContext context) => MascotGate(
-    off: (context) => Scaffold(
-      backgroundColor: context.duo.bg,
-      body: Center(child: CircularProgressIndicator(color: context.accent)),
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: _blue,
+    body: SizedBox.expand(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const _SplashBob(size: 280),
+          const SizedBox(height: 8),
+          Text(
+            message,
+            style: duoText(
+              size: 14,
+              weight: FontWeight.w700,
+              color: Colors.white.withValues(alpha: 0.9),
+            ),
+          ),
+        ],
+      ),
     ),
-    on: (context) {
-      final accent = context.accent;
-      return Scaffold(
-        body: Container(
-          width: double.infinity,
-          height: double.infinity,
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [duoShade(accent, 0.1), accent],
-            ),
-          ),
-          child: Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Mascot(height: 150),
-                const SizedBox(height: 18),
-                Text(
-                  'OUTLY',
-                  style: duoText(
-                    size: 24,
-                    weight: FontWeight.w900,
-                    color: Colors.white,
-                    letterSpacing: 6,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  message,
-                  style: duoText(
-                    size: 14,
-                    weight: FontWeight.w700,
-                    color: Colors.white.withValues(alpha: 0.88),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    },
+  );
+}
+
+class _SplashBob extends StatefulWidget {
+  const _SplashBob({required this.size});
+  final double size;
+
+  @override
+  State<_SplashBob> createState() => _SplashBobState();
+}
+
+class _SplashBobState extends State<_SplashBob>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1100),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      controller.stop();
+      controller.value = 0;
+    } else if (!controller.isAnimating) {
+      controller.repeat(reverse: true);
+    }
+  }
+
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: AnimatedBuilder(
+      animation: controller,
+      child: Image.asset(
+        'assets/loading.png',
+        width: widget.size,
+        height: widget.size,
+        fit: BoxFit.contain,
+        filterQuality: FilterQuality.medium,
+        gaplessPlayback: true,
+      ),
+      builder: (context, child) {
+        final t = Curves.easeInOut.transform(controller.value);
+        return Transform.translate(
+          offset: Offset(0, -widget.size * 0.07 * t),
+          child: Transform.rotate(angle: (t - 0.5) * 0.06, child: child),
+        );
+      },
+    ),
   );
 }
 
