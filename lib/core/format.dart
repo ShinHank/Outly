@@ -77,8 +77,6 @@ String shortName(String full) {
   return first;
 }
 
-/// The one location shown on cards: the primary stop's name, and how many
-/// other stops there are (shown separately, on their own line).
 (String, int) primaryPlaceParts(Gala gala) {
   final places = gala.places;
   if (places.isEmpty) return ('Location not set', 0);

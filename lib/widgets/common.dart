@@ -32,8 +32,6 @@ Widget section(String title, List<Widget> children, {IconData? icon}) =>
       ),
     );
 
-/// Icon + place name, with "+N more" always on its own line underneath so a
-/// long name can never push it out of sight.
 Widget placeRow({
   required IconData icon,
   required double iconSize,

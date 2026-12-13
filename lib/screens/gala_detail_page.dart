@@ -28,6 +28,7 @@ import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 import '../widgets/auth_form.dart';
 import '../widgets/duo.dart';
+import '../widgets/duo_scope.dart';
 import '../widgets/duo_sheet.dart';
 import '../services/avatar_directory.dart';
 import '../services/cloud.dart';
@@ -784,14 +785,148 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
     }
   }
 
-  Future<void> requestPaid(Transfer t, String toUid) async {
-    final ok = await askConfirm(
-      'Send payment request?',
-      'This tells ${nameOf(t.to)} you paid ${money(t.amount)}. It only counts '
-          'once ${nameOf(t.to)} approves it.',
-      'Send',
+  Future<bool> askPaymentRequest(Transfer t, String toUid) async {
+    final sent = await showModalBottomSheet<bool>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (sheetContext) => DuoScope(
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Send payment request',
+                  textAlign: TextAlign.center,
+                  style: duoText(
+                    size: 21,
+                    weight: FontWeight.w900,
+                    color: sheetContext.duo.text,
+                  ),
+                ),
+                const SizedBox(height: 18),
+                DuoCard(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 20,
+                  ),
+                  sound: null,
+                  child: Column(
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          _payParty(
+                            sheetContext,
+                            name: nameOf(t.from),
+                            uid: identities[t.from]?.uid ?? '',
+                            me: true,
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                            child: Icon(
+                              Icons.arrow_forward_rounded,
+                              color: sheetContext.duo.muted,
+                            ),
+                          ),
+                          _payParty(
+                            sheetContext,
+                            name: nameOf(t.to),
+                            uid: toUid,
+                            me: false,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 18),
+                      Text(
+                        money(t.amount),
+                        style: duoText(
+                          size: 36,
+                          weight: FontWeight.w900,
+                          color: sheetContext.accent,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Counts once ${nameOf(t.to)} approves',
+                        textAlign: TextAlign.center,
+                        style: duoText(
+                          size: 13.5,
+                          weight: FontWeight.w700,
+                          color: sheetContext.duo.muted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Expanded(
+                      child: DuoButton(
+                        label: 'Cancel',
+                        kind: DuoButtonKind.secondary,
+                        expand: true,
+                        onPressed: () => Navigator.pop(sheetContext, false),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      flex: 2,
+                      child: DuoButton(
+                        label: 'Send request',
+                        icon: Icons.send_rounded,
+                        expand: true,
+                        onPressed: () => Navigator.pop(sheetContext, true),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
-    if (!ok) return;
+    return sent == true;
+  }
+
+  Widget _payParty(
+    BuildContext sheetContext, {
+    required String name,
+    required String uid,
+    required bool me,
+  }) => SizedBox(
+    width: 96,
+    child: Column(
+      children: [
+        PersonAvatar(
+          name: name,
+          uid: uid,
+          me: me,
+          radius: 26,
+          tone: sheetContext.accent,
+        ),
+        const SizedBox(height: 6),
+        Text(
+          me ? 'You' : name,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: duoText(
+            size: 14,
+            weight: FontWeight.w800,
+            color: sheetContext.duo.text,
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Future<void> requestPaid(Transfer t, String toUid) async {
+    if (!await askPaymentRequest(t, toUid)) return;
     await guarded(
       () => Cloud.instance.requestPayment(
         gala.id,

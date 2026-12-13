@@ -64,11 +64,8 @@ class Gala {
 
   final List<Expense> expenses;
 
-  /// Last time the plan itself was edited (0 = unknown, older galas).
   final int updatedAtMs;
 
-  /// Galas are given a microsecond timestamp as their id when created, so the
-  /// creation time can be recovered even for galas saved before this field.
   int get createdAtMs {
     final n = int.tryParse(id);
     if (n == null) return 0;

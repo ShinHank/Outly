@@ -13,11 +13,8 @@ class LocationSuggestion {
 
   final String website;
 
-  /// Neighbourhood / town the result sits in, used to tell look-alike
-  /// results apart (two branches of the same shop).
   final String area;
 
-  /// Distance from the plan, when the search was biased to it.
   final double? distanceKm;
 }
 

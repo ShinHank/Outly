@@ -13,13 +13,10 @@ import '../services/cloud.dart';
 import '../theme/app_theme.dart';
 import 'duo.dart';
 
-// Two places closer than this are the same spot (about 50 m).
 const _sameSpotKm = 0.05;
-// A proposal further than this from the rest of the plan gets a confirmation.
+
 const _farKm = 100.0;
 
-/// Same spot = practically the same coordinates, or the same name a short
-/// walk apart (OSM often lists one place as both a point and a building).
 bool _sameSpot(
   double lat,
   double lon,
@@ -34,8 +31,6 @@ bool _sameSpot(
       shortName(name).toLowerCase() == shortName(otherName).toLowerCase();
 }
 
-/// Centre of the plan (of that day's stops when a day is given). Searches are
-/// biased to it and proposals are measured from it.
 ({double lat, double lon})? _anchorOf(Gala gala, [String day = '']) {
   var stops = gala.places;
   if (day.isNotEmpty) {
@@ -261,7 +256,6 @@ class _StartPollSheetState extends State<_StartPollSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final group = widget.group;
     return Padding(
       padding: EdgeInsets.fromLTRB(
         16,
@@ -276,13 +270,6 @@ class _StartPollSheetState extends State<_StartPollSheet> {
           Text(
             'Propose a place',
             style: duoText(size: 20, weight: FontWeight.w900),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'You’re in automatically. The place is added to the plan once '
-            '${group.votesNeeded} of ${group.voters.length} people say '
-            'I’m in (${(SharedGala.pollShare * 100).round()}%).',
-            style: TextStyle(color: context.muted, fontSize: 13),
           ),
           if (gala.isMultiDay) ...[
             const SizedBox(height: 12),

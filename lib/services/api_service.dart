@@ -30,10 +30,6 @@ class ApiService {
     }
   }
 
-  /// Searches places. When [nearLat]/[nearLon] are given the search is biased
-  /// to that area (about 50 km around it) and results are ordered by distance,
-  /// so "Jollibee" finds the branch next to the plan, not one across the
-  /// country.
   Future<List<LocationSuggestion>> searchLocations(
     String query, {
     double? nearLat,

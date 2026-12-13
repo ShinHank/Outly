@@ -48,10 +48,6 @@ class _GroupChatTabState extends State<GroupChatTab>
     });
   }
 
-  // When the keyboard is closed with the back button the field keeps its
-  // focus, and the chat stayed lifted by a keyboard-sized gap (messages and
-  // input floating halfway up the screen). Drop the focus the moment the
-  // keyboard is gone so the layout always falls back to the full height.
   @override
   void didChangeMetrics() {
     if (!mounted) return;
@@ -151,13 +147,10 @@ class _GroupChatTabState extends State<GroupChatTab>
     final group = widget.group;
     final canPost = group.canPost(me);
     final isOwner = group.ownerId == me;
-    // The page Scaffold no longer resizes for the keyboard (that left a stale
-    // blank gap under the input on some phones after the keyboard closed).
-    // The keyboard height is applied here, and only while the field has focus.
+
     final inset = focus.hasFocus ? MediaQuery.viewInsetsOf(context).bottom : 0.0;
     final keyboardOpen = inset > 0;
-    // Tapping anywhere outside the field (including a leftover gap) drops the
-    // focus, which also drops the keyboard lift.
+
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
       onTap: () => focus.unfocus(),
@@ -167,10 +160,7 @@ class _GroupChatTabState extends State<GroupChatTab>
       padding: EdgeInsets.only(bottom: inset),
       child: Column(
       children: [
-        // Not Flexible: a flex sibling of the Expanded message list splits the
-        // free space with it, so an empty panel left half the screen blank and
-        // the input floated mid-screen. A max-height cap lets the panel size
-        // itself while the message list takes everything that's left.
+
         ConstrainedBox(
           constraints: BoxConstraints(
             maxHeight: MediaQuery.sizeOf(context).height * 0.4,

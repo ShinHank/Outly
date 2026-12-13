@@ -14,12 +14,10 @@ Gala withoutParticipant(Gala gala, String personId) {
   final expenses = <Expense>[];
   for (final e in gala.expenses) {
     final split = e.splitWith.where((id) => id != personId).toList();
-    // Something the removed person bought only for themselves goes with them.
+
     if (split.isEmpty && e.paidBy == personId) continue;
     final payer = e.paidBy == personId ? hostId : e.paidBy;
-    // Anything else stays, even if nobody is left to share it with: it
-    // becomes the payer's own spending instead of silently vanishing.
-    // (A custom split becomes an equal split of whoever remains.)
+
     expenses.add(
       Expense(
         id: e.id,

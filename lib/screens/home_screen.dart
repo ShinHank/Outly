@@ -722,7 +722,7 @@ class _HomeScreenState extends State<HomeScreen> {
       final total = iOwe.fold<double>(0, (sum, t) => sum + t.amount);
       expenseValue = money(total);
       expenseLabel = iOwe.length == 1
-          ? 'You owe ${personName(iOwe.first.to)}'
+          ? 'You owe'
           : 'You owe ${iOwe.length} people';
     } else if (owedToMe.isNotEmpty) {
       final total = owedToMe.fold<double>(0, (sum, t) => sum + t.amount);

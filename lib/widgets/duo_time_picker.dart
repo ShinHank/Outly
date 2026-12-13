@@ -5,13 +5,8 @@ import '../core/format.dart';
 import '../theme/app_theme.dart';
 import 'duo.dart';
 
-/// What the sheet returns: the chosen time (null = "no time") and day index.
 typedef DuoTimeResult = ({TimeOfDay? time, int day});
 
-/// Wheel-style time picker shown as a bottom sheet. Returns null if dismissed.
-///
-/// Pass [days] (labels) to also pick which day of a multi-day gala the stop
-/// is on, and [title] to show what the time is for.
 Future<DuoTimeResult?> showDuoTimePicker(
   BuildContext context, {
   TimeOfDay? initial,

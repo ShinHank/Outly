@@ -28,7 +28,6 @@ class _ExpenseDialogState extends State<ExpenseDialog> {
 
   List<String> get ids => [for (final person in widget.people) person.id];
 
-  /// Only you on the outing: nothing to split, it is just your spending.
   bool get solo => widget.people.length < 2;
 
   double? get amountValue => parseMoney(amount.text);
@@ -83,8 +82,6 @@ class _ExpenseDialogState extends State<ExpenseDialog> {
     return 'Someone';
   }
 
-  /// Fills the custom boxes with an equal split of the amount (the odd cent
-  /// goes to the first person so the total always matches).
   void splitEvenly() {
     final total = amountValue;
     final chosen = ids.where(split.contains).toList();

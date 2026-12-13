@@ -15,19 +15,14 @@ class Expense {
 
   final String paidBy;
 
-  /// Everyone the expense is shared with. For a custom split these are the
-  /// keys of [shares].
   final List<String> splitWith;
 
-  /// Exact amount each person owes. Empty means an equal split.
   final Map<String, double> shares;
 
   bool get isCustom => shares.isNotEmpty;
 
-  /// A single person covers it all (a solo outing, or a personal purchase).
   bool get isPersonal => splitWith.length == 1 && splitWith.first == paidBy;
 
-  /// What each person owes for this expense.
   Map<String, double> get owed {
     if (isCustom) return shares;
     if (splitWith.isEmpty) return const {};

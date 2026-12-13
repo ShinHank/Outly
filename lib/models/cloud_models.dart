@@ -448,7 +448,6 @@ class SharedLocation {
   }
 }
 
-
 class GalaIdentity {
   const GalaIdentity({required this.uid, required this.name});
   final String uid;
