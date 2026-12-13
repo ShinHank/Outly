@@ -14,14 +14,17 @@ Gala withoutParticipant(Gala gala, String personId) {
   final expenses = <Expense>[];
   for (final e in gala.expenses) {
     final split = e.splitWith.where((id) => id != personId).toList();
-    if (split.isEmpty) continue;
+
+    if (split.isEmpty && e.paidBy == personId) continue;
+    final payer = e.paidBy == personId ? hostId : e.paidBy;
+
     expenses.add(
       Expense(
         id: e.id,
         title: e.title,
         amount: e.amount,
-        paidBy: e.paidBy == personId ? hostId : e.paidBy,
-        splitWith: split,
+        paidBy: payer,
+        splitWith: split.isEmpty ? [payer] : split,
       ),
     );
   }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../models/gala.dart';
 import 'constants.dart';
 
 bool sameDay(DateTime a, DateTime b) =>
@@ -74,6 +75,13 @@ String shortName(String full) {
   final looksLikeNumber = RegExp(r'^[\d\s\-/]+$').hasMatch(first);
   if (looksLikeNumber && parts.length > 1) return '$first ${parts[1]}';
   return first;
+}
+
+(String, int) primaryPlaceParts(Gala gala) {
+  final places = gala.places;
+  if (places.isEmpty) return ('Location not set', 0);
+  final index = gala.primaryIndex.clamp(0, places.length - 1);
+  return (shortName(places[index].name), places.length - 1);
 }
 
 String planFileName(String name) {

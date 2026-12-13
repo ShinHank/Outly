@@ -3,15 +3,57 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../core/format.dart';
+import '../core/geo.dart';
 import '../models/cloud_models.dart';
 import '../models/gala.dart';
 import '../models/location.dart';
+import '../screens/pin_picker_page.dart';
 import '../services/api_service.dart';
 import '../services/cloud.dart';
 import '../theme/app_theme.dart';
 import 'duo.dart';
 
-const _tooClose = 0.0005;
+const _sameSpotKm = 0.05;
+
+const _farKm = 100.0;
+
+bool _sameSpot(
+  double lat,
+  double lon,
+  String name,
+  double otherLat,
+  double otherLon,
+  String otherName,
+) {
+  final km = distanceKm(lat, lon, otherLat, otherLon);
+  if (km < _sameSpotKm) return true;
+  return km < 0.3 &&
+      shortName(name).toLowerCase() == shortName(otherName).toLowerCase();
+}
+
+({double lat, double lon})? _anchorOf(Gala gala, [String day = '']) {
+  var stops = gala.places;
+  if (day.isNotEmpty) {
+    final onDay = stops.where((s) => s.date == day).toList();
+    if (onDay.isNotEmpty) stops = onDay;
+  }
+  if (stops.isEmpty) return null;
+  var lat = 0.0;
+  var lon = 0.0;
+  for (final s in stops) {
+    lat += s.latitude;
+    lon += s.longitude;
+  }
+  return (lat: lat / stops.length, lon: lon / stops.length);
+}
+
+String _resultLine(LocationSuggestion p) {
+  final parts = <String>[];
+  if (p.area.isNotEmpty && p.area != shortName(p.name)) parts.add(p.area);
+  final km = p.distanceKm;
+  if (km != null) parts.add('${distanceLabel(km)} from plan');
+  return parts.join(' · ');
+}
 
 List<DateTime> _daysOf(Gala gala) => [
   for (var i = 0; i < gala.dayCount; i++) addDays(gala.startDay, i),
@@ -82,7 +124,12 @@ class _StartPollSheetState extends State<_StartPollSheet> {
       note = null;
     });
     try {
-      final found = await api.searchLocations(text);
+      final a = _anchorOf(gala, day);
+      final found = await api.searchLocations(
+        text,
+        nearLat: a?.lat,
+        nearLon: a?.lon,
+      );
       if (!mounted) return;
       setState(() {
         results = found;
@@ -97,18 +144,70 @@ class _StartPollSheetState extends State<_StartPollSheet> {
     }
   }
 
-  bool near(double lat, double lon, double otherLat, double otherLon) =>
-      (lat - otherLat).abs() < _tooClose && (lon - otherLon).abs() < _tooClose;
+  Future<void> pinOnMap() async {
+    if (saving) return;
+    FocusScope.of(context).unfocus();
+    final pinned = await Navigator.of(context).push<GalaLocation>(
+      MaterialPageRoute(
+        builder: (_) => PinPickerPage(existing: gala.places, api: api),
+      ),
+    );
+    if (pinned == null || !mounted) return;
+    await pick(
+      LocationSuggestion(
+        name: pinned.name,
+        latitude: pinned.latitude,
+        longitude: pinned.longitude,
+      ),
+    );
+  }
+
+  Future<bool> confirmFar(double km) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Far from the plan'),
+        content: Text(
+          'This place is ${distanceLabel(km)} from the rest of the plan. '
+          'Propose it anyway?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Propose'),
+          ),
+        ],
+      ),
+    );
+    return ok == true;
+  }
 
   Future<void> pick(LocationSuggestion place) async {
     if (saving) return;
     final galaId = widget.group.id;
     final inPlan = gala.places.any(
-      (s) => near(s.latitude, s.longitude, place.latitude, place.longitude),
+      (s) => _sameSpot(
+        s.latitude,
+        s.longitude,
+        s.name,
+        place.latitude,
+        place.longitude,
+        place.name,
+      ),
     );
     if (inPlan) {
       setState(() => note = 'That place is already in the plan.');
       return;
+    }
+    final a = _anchorOf(gala, day);
+    if (a != null) {
+      final km = distanceKm(a.lat, a.lon, place.latitude, place.longitude);
+      if (km > _farKm && !await confirmFar(km)) return;
+      if (!mounted) return;
     }
     setState(() {
       saving = true;
@@ -117,7 +216,14 @@ class _StartPollSheetState extends State<_StartPollSheet> {
     try {
       final open = await Cloud.instance.placePolls(galaId).first;
       if (open.any(
-        (p) => near(p.latitude, p.longitude, place.latitude, place.longitude),
+        (p) => _sameSpot(
+          p.latitude,
+          p.longitude,
+          p.name,
+          place.latitude,
+          place.longitude,
+          place.name,
+        ),
       )) {
         if (mounted) {
           setState(() => note = 'That place was already proposed.');
@@ -150,7 +256,6 @@ class _StartPollSheetState extends State<_StartPollSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final group = widget.group;
     return Padding(
       padding: EdgeInsets.fromLTRB(
         16,
@@ -165,13 +270,6 @@ class _StartPollSheetState extends State<_StartPollSheet> {
           Text(
             'Propose a place',
             style: duoText(size: 20, weight: FontWeight.w900),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'You’re in automatically. The place is added to the plan once '
-            '${group.votesNeeded} of ${group.voters.length} people say '
-            'I’m in (${(SharedGala.pollShare * 100).round()}%).',
-            style: TextStyle(color: context.muted, fontSize: 13),
           ),
           if (gala.isMultiDay) ...[
             const SizedBox(height: 12),
@@ -226,6 +324,16 @@ class _StartPollSheetState extends State<_StartPollSheet> {
               ),
             ],
           ),
+          const SizedBox(height: 10),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: DuoChoice(
+              label: '📌 Pin on the map',
+              dense: true,
+              selected: false,
+              onTap: pinOnMap,
+            ),
+          ),
           if (note != null)
             Padding(
               padding: const EdgeInsets.only(top: 10),
@@ -246,15 +354,22 @@ class _StartPollSheetState extends State<_StartPollSheet> {
                     title: Text(
                       shortName(place.name),
                       maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                      overflow: TextOverflow.fade,
+                      softWrap: false,
                       style: duoText(weight: FontWeight.w800),
                     ),
-                    subtitle: Text(
-                      place.name,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: context.muted, fontSize: 12),
-                    ),
+                    subtitle: _resultLine(place).isEmpty
+                        ? null
+                        : Text(
+                            _resultLine(place),
+                            maxLines: 1,
+                            overflow: TextOverflow.fade,
+                            softWrap: false,
+                            style: TextStyle(
+                              color: context.muted,
+                              fontSize: 12,
+                            ),
+                          ),
                     trailing: saving
                         ? null
                         : Icon(Icons.add_location_alt_rounded, color: context.muted),
@@ -485,6 +600,12 @@ class _PollCard extends StatelessWidget {
     final lost = group.cannotPass(poll);
     final fraction = needed == 0 ? 0.0 : (yes / needed).clamp(0.0, 1.0);
     final day = gala.isMultiDay ? poll.day : '';
+    final anchor = _anchorOf(gala, day);
+    final away = anchor == null
+        ? ''
+        : distanceLabel(
+            distanceKm(anchor.lat, anchor.lon, poll.latitude, poll.longitude),
+          );
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: DuoCard(
@@ -516,7 +637,8 @@ class _PollCard extends StatelessWidget {
             ),
             Text(
               'Proposed by ${poll.startedByName}'
-              '${day.isEmpty ? '' : ' · ${_dayLabel(day)}'}',
+              '${day.isEmpty ? '' : ' · ${_dayLabel(day)}'}'
+              '${away.isEmpty ? '' : ' · $away from plan'}',
               style: TextStyle(color: context.muted, fontSize: 12),
             ),
             const SizedBox(height: 8),

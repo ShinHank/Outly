@@ -29,14 +29,48 @@ class GroupChatTab extends StatefulWidget {
   State<GroupChatTab> createState() => _GroupChatTabState();
 }
 
-class _GroupChatTabState extends State<GroupChatTab> {
+class _GroupChatTabState extends State<GroupChatTab>
+    with WidgetsBindingObserver {
   final input = TextEditingController();
+  final focus = FocusNode();
   bool sending = false;
   late final Stream<List<ChatMessage>> messageStream =
       Cloud.instance.messages(widget.group.id);
 
+  bool keyboardWasUp = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    focus.addListener(() {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void didChangeMetrics() {
+    if (!mounted) return;
+    final up = View.of(context).viewInsets.bottom > 0;
+    if (keyboardWasUp && !up && focus.hasFocus) focus.unfocus();
+    keyboardWasUp = up;
+    setState(() {});
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed &&
+        mounted &&
+        View.of(context).viewInsets.bottom == 0 &&
+        focus.hasFocus) {
+      focus.unfocus();
+    }
+  }
+
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    focus.dispose();
     input.dispose();
     super.dispose();
   }
@@ -113,10 +147,26 @@ class _GroupChatTabState extends State<GroupChatTab> {
     final group = widget.group;
     final canPost = group.canPost(me);
     final isOwner = group.ownerId == me;
-    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
-    return Column(
+
+    final inset = focus.hasFocus ? MediaQuery.viewInsetsOf(context).bottom : 0.0;
+    final keyboardOpen = inset > 0;
+
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onTap: () => focus.unfocus(),
+      child: AnimatedPadding(
+      duration: const Duration(milliseconds: 120),
+      curve: Curves.easeOut,
+      padding: EdgeInsets.only(bottom: inset),
+      child: Column(
       children: [
-        Flexible(child: PlacePollsPanel(group: group)),
+
+        ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(context).height * 0.4,
+          ),
+          child: PlacePollsPanel(group: group),
+        ),
         Expanded(
           child: StreamBuilder<List<ChatMessage>>(
             stream: messageStream,
@@ -155,6 +205,7 @@ class _GroupChatTabState extends State<GroupChatTab> {
               }
               return ListView.builder(
                 reverse: true,
+                keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                 padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
                 itemCount: messages.length,
                 itemBuilder: (context, i) {
@@ -211,6 +262,8 @@ class _GroupChatTabState extends State<GroupChatTab> {
         if (canPost)
           SafeArea(
             top: false,
+            bottom: !keyboardOpen,
+            maintainBottomViewPadding: true,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
               child: Row(
@@ -218,6 +271,7 @@ class _GroupChatTabState extends State<GroupChatTab> {
                   Expanded(
                     child: TextField(
                       controller: input,
+                      focusNode: focus,
                       minLines: 1,
                       maxLines: 4,
                       maxLength: 1000,
@@ -257,6 +311,8 @@ class _GroupChatTabState extends State<GroupChatTab> {
             ),
           ),
       ],
+      ),
+      ),
     );
   }
 }
@@ -292,7 +348,8 @@ class _Bubble extends StatelessWidget {
             bottomRight: Radius.circular(mine ? 4 : 16),
           ),
         ),
-        child: Column(
+        child: IntrinsicWidth(
+          child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (showName)
@@ -326,6 +383,7 @@ class _Bubble extends StatelessWidget {
               ),
             ),
           ],
+        ),
         ),
       ),
     );

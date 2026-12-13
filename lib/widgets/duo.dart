@@ -329,7 +329,7 @@ class DuoChoice extends StatelessWidget {
       label,
       maxLines: 1,
       softWrap: false,
-      overflow: TextOverflow.fade,
+      overflow: TextOverflow.ellipsis,
       textAlign: TextAlign.center,
       style: duoText(
         size: dense ? 14.5 : 15.5,

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:add_2_calendar/add_2_calendar.dart';
@@ -15,6 +16,7 @@ import '../core/links.dart';
 import '../core/mascot_tips.dart';
 import '../core/route_planner.dart';
 import '../core/schedule.dart';
+import '../models/cloud_models.dart';
 import '../models/expense.dart';
 import '../models/gala.dart';
 import '../models/location.dart';
@@ -26,8 +28,10 @@ import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 import '../widgets/auth_form.dart';
 import '../widgets/duo.dart';
+import '../widgets/duo_scope.dart';
 import '../widgets/duo_sheet.dart';
 import '../services/avatar_directory.dart';
+import '../services/cloud.dart';
 import '../services/people.dart';
 import '../widgets/person_avatar.dart';
 import '../widgets/expense_dialog.dart';
@@ -64,16 +68,40 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
   final planKey = GlobalKey();
   final mapController = MapController();
   WeatherInfo? liveWeather;
+  StreamSubscription<SharedGala?>? groupSub;
+  StreamSubscription<List<Payment>>? paymentSub;
+  SharedGala? cloudGala;
+  List<Payment> payments = const [];
 
   @override
   void initState() {
     super.initState();
     gala = widget.gala;
+    if (Cloud.instance.ready && Cloud.instance.uid != null) {
+      groupSub = Cloud.instance
+          .group(gala.id)
+          .listen(
+            (value) {
+              if (mounted) setState(() => cloudGala = value);
+            },
+            onError: (Object _) {},
+          );
+      paymentSub = Cloud.instance.payments(gala.id).listen((list) {
+        if (mounted) setState(() => payments = list);
+      });
+    }
     AvatarDirectory.instance.start();
     refreshWeather();
     loadMyName().then((_) {
       if (mounted) setState(() {});
     });
+  }
+
+  @override
+  void dispose() {
+    groupSub?.cancel();
+    paymentSub?.cancel();
+    super.dispose();
   }
 
   void message(String text) =>
@@ -246,7 +274,7 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
         title: Text(
           gala.name,
           maxLines: 1,
-          overflow: TextOverflow.fade,
+          overflow: TextOverflow.ellipsis,
           style: duoText(size: 20, weight: FontWeight.w900),
         ),
         actions: [
@@ -436,7 +464,35 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
     message('Saved ${plan.savedKm.toStringAsFixed(1)} km');
   }
 
+  List<Expense> get ledger => withPayments(gala.expenses, payments);
+
+  Map<String, GalaIdentity> get identities {
+    final me = Cloud.instance.uid;
+    if (widget.shared) return cloudGala?.identities ?? const {};
+    return {
+      if (me != null) hostId: GalaIdentity(uid: me, name: myName),
+      for (final person in widget.people)
+        if (person.hasApp)
+          person.id: GalaIdentity(uid: person.uid, name: person.name),
+    };
+  }
+
+  String? get myId {
+    final me = Cloud.instance.uid;
+    if (me == null) return null;
+    if (!widget.shared) return hostId;
+    for (final entry in identities.entries) {
+      if (entry.value.uid == me) return entry.key;
+    }
+    return null;
+  }
+
   String nameOf(String id) {
+    if (widget.shared) {
+      final name = identities[id]?.name.trim() ?? '';
+      if (name.isNotEmpty) return name;
+      return id == hostId ? 'Host' : 'Someone';
+    }
     if (id == hostId) return myName;
     for (final person in widget.people) {
       if (person.id == id) return person.name.isEmpty ? 'Unnamed' : person.name;
@@ -448,8 +504,8 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
     List<Participant> invited, [
     Expense? existing,
   ]) async {
-    if (invited.length < 2) {
-      message('Add participants first. Expenses are split between participants.');
+    if (invited.isEmpty) {
+      message('Expenses are managed by the host of this gala.');
       return;
     }
     final result = await showDialog<Expense>(
@@ -473,42 +529,48 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
     ),
   );
 
-  String expenseSummary() {
+  String expenseSummary({required bool group}) {
     final total = gala.expenses.fold<double>(0, (sum, e) => sum + e.amount);
     final buffer = StringBuffer()
       ..writeln('💸 ${gala.name} expenses')
       ..writeln();
     for (final e in gala.expenses) {
       buffer.writeln(
-        '• ${e.title}: ${money(e.amount)} (paid by ${nameOf(e.paidBy)})',
+        group
+            ? '• ${e.title}: ${money(e.amount)} (paid by ${nameOf(e.paidBy)})'
+            : '• ${e.title}: ${money(e.amount)}',
       );
     }
     buffer
       ..writeln()
       ..writeln('Total: ${money(total)}');
-    final transfers = settle(balances(gala.expenses));
-    buffer
-      ..writeln()
-      ..writeln(
-        transfers.isEmpty ? 'Everyone is settled up.' : 'Who owes who:',
-      );
-    for (final t in transfers) {
-      buffer.writeln(
-        '• ${nameOf(t.from)} owes ${nameOf(t.to)} ${money(t.amount)}',
-      );
+    if (group) {
+      final transfers = settle(balances(ledger));
+      buffer
+        ..writeln()
+        ..writeln(
+          transfers.isEmpty ? 'Everyone is settled up.' : 'Who owes who:',
+        );
+      for (final t in transfers) {
+        buffer.writeln(
+          '• ${nameOf(t.from)} owes ${nameOf(t.to)} ${money(t.amount)}',
+        );
+      }
     }
     return buffer.toString().trimRight();
   }
 
-  Future<void> shareExpenses() async {
+  Future<void> shareExpenses({required bool group}) async {
     try {
-      await SharePlus.instance.share(ShareParams(text: expenseSummary()));
+      await SharePlus.instance.share(
+        ShareParams(text: expenseSummary(group: group)),
+      );
     } on Exception {
       message('Unable to share the summary.');
     }
   }
 
-  Widget expenseEmpty() => DuoCard(
+  Widget expenseEmpty({required bool group}) => DuoCard(
     padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
     child: SizedBox(
       width: double.infinity,
@@ -530,7 +592,9 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
           ),
           const SizedBox(height: 4),
           Text(
-            'Add what was paid and who it is split between.',
+            group
+                ? 'Add what was paid and who it is split between.'
+                : 'Add what you spend on this outing.',
             textAlign: TextAlign.center,
             style: duoText(
               size: 14,
@@ -544,7 +608,7 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
     ),
   );
 
-  Widget expenseTotal(double total) => DuoSurface(
+  Widget expenseTotal(double total, {String label = 'TOTAL SPENT'}) => DuoSurface(
     color: Duo.green,
     borderColor: Duo.green,
     lipColor: Duo.greenDeep,
@@ -558,7 +622,7 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'TOTAL SPENT',
+                label,
                 style: duoText(
                   size: 12,
                   weight: FontWeight.w900,
@@ -599,6 +663,14 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
   Widget expenseRow(List<Participant> invited, Expense e, {required bool last}) {
     final duo = context.duo;
     final ways = e.splitWith.length;
+    final group = invited.length > 1;
+    final detail = !group
+        ? 'Just you'
+        : e.isCustom
+        ? '${nameOf(e.paidBy)} paid · custom split'
+        : e.isPersonal
+        ? '${nameOf(e.paidBy)} paid · own expense'
+        : '${nameOf(e.paidBy)} paid · ÷ $ways';
     return Dismissible(
       key: ValueKey('expense-${e.id}'),
       direction: DismissDirection.endToStart,
@@ -630,6 +702,7 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
                     Text(
                       e.title,
                       maxLines: 1,
+                      softWrap: false,
                       overflow: TextOverflow.fade,
                       style: duoText(
                         size: 16,
@@ -639,8 +712,9 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '${nameOf(e.paidBy)} paid · ÷ $ways',
+                      detail,
                       maxLines: 1,
+                      softWrap: false,
                       overflow: TextOverflow.fade,
                       style: duoText(
                         size: 13,
@@ -667,8 +741,326 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
     );
   }
 
+  Payment? pendingFor(Transfer t) {
+    final ids = identities;
+    for (final p in payments) {
+      if (!p.pending || p.fromId != t.from || p.toId != t.to) continue;
+      if (ids[p.fromId]?.uid != p.fromUid || ids[p.toId]?.uid != p.toUid) {
+        continue;
+      }
+      return p;
+    }
+    return null;
+  }
+
+  Future<bool> askConfirm(String title, String body, String action) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(title),
+        content: Text(body),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(action),
+          ),
+        ],
+      ),
+    );
+    return ok == true;
+  }
+
+  double cents(double value) => double.parse(value.toStringAsFixed(2));
+
+  Future<void> guarded(Future<void> Function() action, String done) async {
+    try {
+      await action();
+      if (mounted) message(done);
+    } catch (_) {
+      if (mounted) message('That did not go through. Please try again.');
+    }
+  }
+
+  Future<bool> askPaymentRequest(Transfer t, String toUid) async {
+    final sent = await showModalBottomSheet<bool>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (sheetContext) => DuoScope(
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Send payment request',
+                  textAlign: TextAlign.center,
+                  style: duoText(
+                    size: 21,
+                    weight: FontWeight.w900,
+                    color: sheetContext.duo.text,
+                  ),
+                ),
+                const SizedBox(height: 18),
+                DuoCard(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 20,
+                  ),
+                  sound: null,
+                  child: Column(
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          _payParty(
+                            sheetContext,
+                            name: nameOf(t.from),
+                            uid: identities[t.from]?.uid ?? '',
+                            me: true,
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                            child: Icon(
+                              Icons.arrow_forward_rounded,
+                              color: sheetContext.duo.muted,
+                            ),
+                          ),
+                          _payParty(
+                            sheetContext,
+                            name: nameOf(t.to),
+                            uid: toUid,
+                            me: false,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 18),
+                      Text(
+                        money(t.amount),
+                        style: duoText(
+                          size: 36,
+                          weight: FontWeight.w900,
+                          color: sheetContext.accent,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Counts once ${nameOf(t.to)} approves',
+                        textAlign: TextAlign.center,
+                        style: duoText(
+                          size: 13.5,
+                          weight: FontWeight.w700,
+                          color: sheetContext.duo.muted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Expanded(
+                      child: DuoButton(
+                        label: 'Cancel',
+                        kind: DuoButtonKind.secondary,
+                        expand: true,
+                        onPressed: () => Navigator.pop(sheetContext, false),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      flex: 2,
+                      child: DuoButton(
+                        label: 'Send request',
+                        icon: Icons.send_rounded,
+                        expand: true,
+                        onPressed: () => Navigator.pop(sheetContext, true),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    return sent == true;
+  }
+
+  Widget _payParty(
+    BuildContext sheetContext, {
+    required String name,
+    required String uid,
+    required bool me,
+  }) => SizedBox(
+    width: 96,
+    child: Column(
+      children: [
+        PersonAvatar(
+          name: name,
+          uid: uid,
+          me: me,
+          radius: 26,
+          tone: sheetContext.accent,
+        ),
+        const SizedBox(height: 6),
+        Text(
+          me ? 'You' : name,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: duoText(
+            size: 14,
+            weight: FontWeight.w800,
+            color: sheetContext.duo.text,
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Future<void> requestPaid(Transfer t, String toUid) async {
+    if (!await askPaymentRequest(t, toUid)) return;
+    await guarded(
+      () => Cloud.instance.requestPayment(
+        gala.id,
+        fromId: t.from,
+        toId: t.to,
+        toUid: toUid,
+        amount: cents(t.amount),
+      ),
+      'Request sent to ${nameOf(t.to)}.',
+    );
+  }
+
+  Future<void> markReceived(Transfer t) async {
+    final ok = await askConfirm(
+      'Mark as received?',
+      'Confirm that ${nameOf(t.from)} paid you ${money(t.amount)}.',
+      'Confirm',
+    );
+    if (!ok) return;
+    await guarded(
+      () => Cloud.instance.recordReceived(
+        gala.id,
+        fromId: t.from,
+        toId: t.to,
+        fromUid: identities[t.from]?.uid ?? '',
+        amount: cents(t.amount),
+      ),
+      'Marked as paid.',
+    );
+  }
+
+  Future<void> decide(Payment payment, {required bool approve}) => guarded(
+    () => Cloud.instance.decidePayment(gala.id, payment.id, approve: approve),
+    approve ? 'Payment approved.' : 'Request declined.',
+  );
+
+  Widget actionBox(String? note, List<Widget> buttons) => Padding(
+    padding: const EdgeInsets.only(top: 10),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (note != null) ...[
+          Text(
+            note,
+            style: duoText(
+              size: 13.5,
+              weight: FontWeight.w700,
+              color: context.duo.muted,
+            ),
+          ),
+          const SizedBox(height: 8),
+        ],
+        Row(
+          children: [
+            for (var i = 0; i < buttons.length; i++) ...[
+              if (i > 0) const SizedBox(width: 10),
+              Expanded(child: buttons[i]),
+            ],
+          ],
+        ),
+      ],
+    ),
+  );
+
+  Widget? paymentActions(Transfer t) {
+    final me = myId;
+    if (me == null || cloudGala == null) return null;
+    final pending = pendingFor(t);
+    if (t.to == me) {
+      if (pending != null) {
+        return actionBox(
+          '${nameOf(t.from)} says they paid ${money(pending.amount)}.',
+          [
+            DuoButton(
+              label: 'Decline',
+              kind: DuoButtonKind.secondary,
+              dense: true,
+              expand: true,
+              onPressed: () => decide(pending, approve: false),
+            ),
+            DuoButton(
+              label: 'Approve',
+              icon: Icons.check_rounded,
+              dense: true,
+              expand: true,
+              onPressed: () => decide(pending, approve: true),
+            ),
+          ],
+        );
+      }
+      return actionBox(null, [
+        DuoButton(
+          label: 'Mark as received',
+          icon: Icons.check_rounded,
+          kind: DuoButtonKind.secondary,
+          dense: true,
+          expand: true,
+          onPressed: () => markReceived(t),
+        ),
+      ]);
+    }
+    if (t.from == me) {
+      if (pending != null) {
+        return actionBox('Waiting for ${nameOf(t.to)} to confirm.', [
+          DuoButton(
+            label: 'Cancel request',
+            kind: DuoButtonKind.secondary,
+            dense: true,
+            expand: true,
+            onPressed: () => guarded(
+              () => Cloud.instance.cancelPayment(gala.id, pending.id),
+              'Request cancelled.',
+            ),
+          ),
+        ]);
+      }
+      final toUid = identities[t.to]?.uid ?? '';
+      if (toUid.isEmpty) return null;
+      return actionBox(null, [
+        DuoButton(
+          label: 'I paid',
+          icon: Icons.payments_rounded,
+          dense: true,
+          expand: true,
+          onPressed: () => requestPaid(t, toUid),
+        ),
+      ]);
+    }
+    return null;
+  }
+
   Widget owesRow(Transfer t, {required bool last}) {
     final duo = context.duo;
+    final actions = paymentActions(t);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
@@ -676,46 +1068,98 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
             ? null
             : Border(bottom: BorderSide(color: duo.border, width: 2)),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          DuoIconBadge(
-            icon: Icons.arrow_forward_rounded,
-            color: context.accent,
-            size: 40,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              '${nameOf(t.from)} owes ${nameOf(t.to)}',
-              style: duoText(
-                size: 15.5,
-                weight: FontWeight.w800,
-                color: duo.text,
+          Row(
+            children: [
+              DuoIconBadge(
+                icon: Icons.arrow_forward_rounded,
+                color: context.accent,
+                size: 40,
               ),
-            ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  '${nameOf(t.from)} owes ${nameOf(t.to)}',
+                  style: duoText(
+                    size: 15.5,
+                    weight: FontWeight.w800,
+                    color: duo.text,
+                  ),
+                ),
+              ),
+              Text(
+                money(t.amount),
+                style: duoText(
+                  size: 16,
+                  weight: FontWeight.w900,
+                  color: context.accent,
+                ),
+              ),
+            ],
           ),
-          Text(
-            money(t.amount),
-            style: duoText(
-              size: 16,
-              weight: FontWeight.w900,
-              color: context.accent,
-            ),
-          ),
+          if (actions != null) actions,
         ],
       ),
     );
   }
 
+  Widget myExpenseStat(String label, double value) => Expanded(
+    child: DuoCard(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      sound: null,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label.toUpperCase(),
+            style: duoText(
+              size: 11.5,
+              weight: FontWeight.w900,
+              color: context.duo.muted,
+              letterSpacing: 1.2,
+            ),
+          ),
+          const SizedBox(height: 4),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              money(value),
+              style: duoText(
+                size: 20,
+                weight: FontWeight.w900,
+                color: context.duo.text,
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+
   List<Widget> expenseWidgets(List<Participant> invited) {
     final expenses = gala.expenses;
+    final group =
+        invited.length > 1 || (widget.shared && identities.length > 1);
     final total = expenses.fold<double>(0, (sum, e) => sum + e.amount);
-    final transfers = settle(balances(expenses));
+    final transfers = settle(balances(ledger));
     return [
       if (expenses.isEmpty)
-        expenseEmpty()
+        expenseEmpty(group: group)
       else ...[
-        expenseTotal(total),
+        expenseTotal(total, label: group ? 'TOTAL SPENT' : 'YOU SPENT'),
+        if (group && !widget.shared) ...[
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              myExpenseStat('You paid', paidByPerson(expenses, hostId)),
+              const SizedBox(width: 10),
+              myExpenseStat('Your share', shareOf(expenses, hostId)),
+            ],
+          ),
+        ],
         const SizedBox(height: 14),
         DuoCard(
           padding: EdgeInsets.zero,
@@ -726,47 +1170,49 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
             ],
           ),
         ),
-        const SizedBox(height: 22),
-        Text(
-          'Who owes who',
-          style: duoText(
-            size: 17,
-            weight: FontWeight.w900,
-            color: context.duo.text,
+        if (group) ...[
+          const SizedBox(height: 22),
+          Text(
+            'Who owes who',
+            style: duoText(
+              size: 17,
+              weight: FontWeight.w900,
+              color: context.duo.text,
+            ),
           ),
-        ),
-        const SizedBox(height: 10),
-        if (transfers.isEmpty)
-          DuoCard(
-            child: Row(
-              children: [
-                const DuoIconBadge(
-                  icon: Icons.check_rounded,
-                  color: Duo.green,
-                  size: 40,
-                ),
-                const SizedBox(width: 12),
-                Text(
-                  'Everyone is settled up.',
-                  style: duoText(
-                    size: 15.5,
-                    weight: FontWeight.w800,
-                    color: context.duo.text,
+          const SizedBox(height: 10),
+          if (transfers.isEmpty)
+            DuoCard(
+              child: Row(
+                children: [
+                  const DuoIconBadge(
+                    icon: Icons.check_rounded,
+                    color: Duo.green,
+                    size: 40,
                   ),
-                ),
-              ],
+                  const SizedBox(width: 12),
+                  Text(
+                    'Everyone is settled up.',
+                    style: duoText(
+                      size: 15.5,
+                      weight: FontWeight.w800,
+                      color: context.duo.text,
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else
+            DuoCard(
+              padding: EdgeInsets.zero,
+              child: Column(
+                children: [
+                  for (var i = 0; i < transfers.length; i++)
+                    owesRow(transfers[i], last: i == transfers.length - 1),
+                ],
+              ),
             ),
-          )
-        else
-          DuoCard(
-            padding: EdgeInsets.zero,
-            child: Column(
-              children: [
-                for (var i = 0; i < transfers.length; i++)
-                  owesRow(transfers[i], last: i == transfers.length - 1),
-              ],
-            ),
-          ),
+        ],
       ],
       const SizedBox(height: 14),
       Row(
@@ -789,7 +1235,7 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
                 kind: DuoButtonKind.secondary,
                 dense: true,
                 expand: true,
-                onPressed: shareExpenses,
+                onPressed: () => shareExpenses(group: group),
               ),
             ),
           ],
@@ -1462,7 +1908,7 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
                 Text(
                   person.name.isEmpty ? 'Unnamed' : person.name,
                   maxLines: 1,
-                  overflow: TextOverflow.fade,
+                  overflow: TextOverflow.ellipsis,
                   style: duoText(
                     size: 16.5,
                     weight: FontWeight.w800,
@@ -1473,7 +1919,7 @@ class _GalaDetailPageState extends State<GalaDetailPage> {
                 Text(
                   sub,
                   maxLines: 1,
-                  overflow: TextOverflow.fade,
+                  overflow: TextOverflow.ellipsis,
                   style: duoText(
                     size: 13,
                     weight: FontWeight.w600,

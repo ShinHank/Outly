@@ -274,7 +274,6 @@ class _GalaCalendarPageState extends State<GalaCalendarPage> {
 
   Widget _tile(CalendarItem item) {
     final gala = item.gala;
-    final places = gala.places;
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: DuoCard(
@@ -304,7 +303,7 @@ class _GalaCalendarPageState extends State<GalaCalendarPage> {
                       Text(
                         gala.name,
                         maxLines: 2,
-                        overflow: TextOverflow.fade,
+                        overflow: TextOverflow.ellipsis,
                         style: duoText(
                           size: 18,
                           weight: FontWeight.w900,
@@ -316,13 +315,23 @@ class _GalaCalendarPageState extends State<GalaCalendarPage> {
                         Icons.calendar_month_outlined,
                         '${shortDateRange(gala.date, gala.endDate)} · ${whenLabel(gala.date, gala.endDate)}',
                       ),
-                      infoRow(
-                        Icons.location_on_outlined,
-                        places.isEmpty
-                            ? 'Location not set'
-                            : places
-                                  .map((place) => shortName(place.name))
-                                  .join(' · '),
+                      Builder(
+                        builder: (context) {
+                          final (name, more) = primaryPlaceParts(gala);
+                          return placeRow(
+                            icon: Icons.location_on_outlined,
+                            iconSize: 18,
+                            iconColor: context.brandColor,
+                            name: name,
+                            more: more,
+                            style: const TextStyle(fontSize: 13.5),
+                            moreStyle: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: context.muted,
+                            ),
+                          );
+                        },
                       ),
                     ],
                   ),

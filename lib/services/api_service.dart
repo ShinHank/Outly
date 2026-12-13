@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 
 import '../core/constants.dart';
 import '../core/format.dart';
+import '../core/geo.dart';
 import '../models/location.dart';
 import '../models/nearby_place.dart';
 import '../models/weather_info.dart';
@@ -29,18 +30,36 @@ class ApiService {
     }
   }
 
-  Future<List<LocationSuggestion>> searchLocations(String query) =>
-      _guard('searchLocations("$query")', () => _searchLocations(query));
+  Future<List<LocationSuggestion>> searchLocations(
+    String query, {
+    double? nearLat,
+    double? nearLon,
+  }) => _guard(
+    'searchLocations("$query")',
+    () => _searchLocations(query, nearLat, nearLon),
+  );
 
-  Future<List<LocationSuggestion>> _searchLocations(String query) async {
-    final uri = Uri.https('nominatim.openstreetmap.org', '/search', {
+  Future<List<LocationSuggestion>> _searchLocations(
+    String query,
+    double? nearLat,
+    double? nearLon,
+  ) async {
+    final params = <String, String>{
       'q': query,
       'format': 'jsonv2',
-      'limit': '5',
+      'limit': '10',
       'addressdetails': '1',
       'extratags': '1',
+      'dedupe': '1',
       'email': contactEmail,
-    });
+    };
+    if (nearLat != null && nearLon != null) {
+      const span = 0.45;
+      params['viewbox'] =
+          '${nearLon - span},${nearLat + span},${nearLon + span},${nearLat - span}';
+      params['bounded'] = '0';
+    }
+    final uri = Uri.https('nominatim.openstreetmap.org', '/search', params);
     final response = await http
         .get(uri, headers: _headers)
         .timeout(const Duration(seconds: 15));
@@ -52,21 +71,51 @@ class ApiService {
       );
     }
     final list = jsonDecode(response.body) as List;
-    return list
-        .map((item) {
-          final result = item as Map<String, dynamic>;
-          return LocationSuggestion(
-            name: result['display_name'] as String? ?? '',
-            latitude: double.tryParse(result['lat']?.toString() ?? '') ?? 0,
-            longitude: double.tryParse(result['lon']?.toString() ?? '') ?? 0,
-            website: cleanUrl(
-              (result['extratags'] as Map?)?['website'] ??
-                  (result['extratags'] as Map?)?['contact:website'],
-            ),
-          );
-        })
-        .where((item) => item.latitude != 0 && item.longitude != 0)
-        .toList();
+    final results = <LocationSuggestion>[];
+    for (final item in list) {
+      final result = item as Map<String, dynamic>;
+      final lat = double.tryParse(result['lat']?.toString() ?? '') ?? 0;
+      final lon = double.tryParse(result['lon']?.toString() ?? '') ?? 0;
+      if (lat == 0 || lon == 0) continue;
+      final name = result['display_name'] as String? ?? '';
+      final key = shortName(name).toLowerCase();
+      final duplicate = results.any(
+        (r) =>
+            shortName(r.name).toLowerCase() == key &&
+            distanceKm(r.latitude, r.longitude, lat, lon) < 0.05,
+      );
+      if (duplicate) continue;
+      final address =
+          (result['address'] as Map?)?.cast<String, dynamic>() ?? const {};
+      var area = '';
+      for (final field in const [
+        'suburb', 'neighbourhood', 'quarter', 'village', 'city_district',
+        'town', 'city', 'municipality',
+      ]) {
+        final value = (address[field] as String? ?? '').trim();
+        if (value.isNotEmpty) {
+          area = value;
+          break;
+        }
+      }
+      final extra = (result['extratags'] as Map?);
+      results.add(
+        LocationSuggestion(
+          name: name,
+          latitude: lat,
+          longitude: lon,
+          website: cleanUrl(extra?['website'] ?? extra?['contact:website']),
+          area: area,
+          distanceKm: (nearLat != null && nearLon != null)
+              ? distanceKm(nearLat, nearLon, lat, lon)
+              : null,
+        ),
+      );
+    }
+    if (nearLat != null && nearLon != null) {
+      results.sort((a, b) => a.distanceKm!.compareTo(b.distanceKm!));
+    }
+    return results.take(8).toList();
   }
 
   Future<String?> reverseGeocode(double lat, double lon) =>

@@ -32,6 +32,36 @@ Widget section(String title, List<Widget> children, {IconData? icon}) =>
       ),
     );
 
+Widget placeRow({
+  required IconData icon,
+  required double iconSize,
+  required Color iconColor,
+  required String name,
+  required int more,
+  required TextStyle style,
+  required TextStyle moreStyle,
+  double top = 8,
+  double gap = 8,
+}) => Padding(
+  padding: EdgeInsets.only(top: top),
+  child: Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Icon(icon, size: iconSize, color: iconColor),
+      SizedBox(width: gap),
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, style: style),
+            if (more > 0) Text('+$more more', maxLines: 1, style: moreStyle),
+          ],
+        ),
+      ),
+    ],
+  ),
+);
+
 Widget infoRow(IconData icon, String text) => Builder(
   builder: (context) => Padding(
     padding: const EdgeInsets.only(top: 8),
@@ -44,7 +74,7 @@ Widget infoRow(IconData icon, String text) => Builder(
           child: Text(
             text,
             maxLines: 2,
-            overflow: TextOverflow.fade,
+            overflow: TextOverflow.ellipsis,
             style: const TextStyle(fontSize: 13.5),
           ),
         ),

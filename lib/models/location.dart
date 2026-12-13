@@ -4,12 +4,18 @@ class LocationSuggestion {
     required this.latitude,
     required this.longitude,
     this.website = '',
+    this.area = '',
+    this.distanceKm,
   });
   final String name;
   final double latitude;
   final double longitude;
 
   final String website;
+
+  final String area;
+
+  final double? distanceKm;
 }
 
 class GalaLocation {

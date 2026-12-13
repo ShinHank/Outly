@@ -33,6 +33,7 @@ class Gala {
     this.planStyle = 0,
     this.participantIds = const [],
     this.expenses = const [],
+    this.updatedAtMs = 0,
   }) : savedStatus = status,
        id = id ?? DateTime.now().microsecondsSinceEpoch.toString();
   final String id;
@@ -62,6 +63,18 @@ class Gala {
   final List<String> participantIds;
 
   final List<Expense> expenses;
+
+  final int updatedAtMs;
+
+  int get createdAtMs {
+    final n = int.tryParse(id);
+    if (n == null) return 0;
+    if (n > 1000000000000000) return n ~/ 1000;
+    if (n > 1000000000000) return n;
+    return 0;
+  }
+
+  int get changedAtMs => updatedAtMs > 0 ? updatedAtMs : createdAtMs;
 
   late final Uint8List? thumbnailBytes = () {
     if (thumbnail.isEmpty) return null;
@@ -131,6 +144,7 @@ class Gala {
     String? thumbnail,
     int? planColor,
     int? planStyle,
+    int? updatedAtMs,
   }) => Gala(
     id: id,
     name: name,
@@ -150,6 +164,7 @@ class Gala {
     planStyle: planStyle ?? this.planStyle,
     participantIds: participantIds ?? this.participantIds,
     expenses: expenses ?? this.expenses,
+    updatedAtMs: updatedAtMs ?? this.updatedAtMs,
   );
 
   Map<String, dynamic> toJson() => {
@@ -171,6 +186,7 @@ class Gala {
     'planStyle': planStyle,
     'participantIds': participantIds,
     'expenses': expenses.map((item) => item.toJson()).toList(),
+    'updatedAtMs': updatedAtMs,
   };
 
   factory Gala.fromJson(Map<String, dynamic> json) {
@@ -211,6 +227,7 @@ class Gala {
             (item) => Expense.fromJson((item as Map).cast<String, dynamic>()),
           )
           .toList(),
+      updatedAtMs: (json['updatedAtMs'] as num?)?.toInt() ?? 0,
     );
   }
 }

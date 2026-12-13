@@ -119,12 +119,6 @@ class _GroupMapTabState extends State<GroupMapTab> {
                                   'Share my location',
                                   style: TextStyle(fontWeight: FontWeight.w800),
                                 ),
-                                Text(
-                                  sharer.isSharing(widget.group.id)
-                                      ? 'Visible to this group, even when you close this screen or leave the app. Stops after 12 hours.'
-                                      : 'Off. Nobody can see where you are.',
-                                  style: TextStyle(color: context.muted, fontSize: 12),
-                                ),
                               ],
                             ),
                           ),

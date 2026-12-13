@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import 'expense.dart';
 import 'gala.dart';
 
 const inviteRoles = ['editor', 'member', 'viewer'];
@@ -188,6 +189,7 @@ class SharedGala {
     required this.updatedBy,
     required this.updatedAtMs,
     this.viaVote = false,
+    this.identities = const {},
   });
   final String id;
   final String ownerId;
@@ -199,6 +201,8 @@ class SharedGala {
 
   final bool viaVote;
 
+  final Map<String, GalaIdentity> identities;
+
   factory SharedGala.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
     final d = doc.data() ?? const <String, dynamic>{};
     final members = <GroupMember>[];
@@ -209,6 +213,15 @@ class SharedGala {
           (value as Map).cast<String, dynamic>(),
         ),
       );
+    });
+    final identities = <String, GalaIdentity>{};
+    ((d['idMap'] as Map?) ?? const {}).forEach((key, value) {
+      if (value is Map) {
+        identities[key.toString()] = GalaIdentity(
+          uid: value['uid'] as String? ?? '',
+          name: value['name'] as String? ?? '',
+        );
+      }
     });
     members.sort((a, b) {
       if (a.isOwner != b.isOwner) return a.isOwner ? -1 : 1;
@@ -223,6 +236,7 @@ class SharedGala {
       updatedBy: d['updatedBy'] as String? ?? '',
       updatedAtMs: (d['updatedAtMs'] as num?)?.toInt() ?? 0,
       viaVote: d['viaVote'] as bool? ?? false,
+      identities: identities,
     );
   }
 
@@ -433,3 +447,62 @@ class SharedLocation {
     );
   }
 }
+
+class GalaIdentity {
+  const GalaIdentity({required this.uid, required this.name});
+  final String uid;
+  final String name;
+}
+
+class Payment {
+  const Payment({
+    required this.id,
+    required this.fromId,
+    required this.toId,
+    required this.fromUid,
+    required this.toUid,
+    required this.amount,
+    required this.status,
+    required this.createdAtMs,
+  });
+  final String id;
+  final String fromId;
+  final String toId;
+  final String fromUid;
+  final String toUid;
+  final double amount;
+  final String status;
+  final int createdAtMs;
+
+  bool get pending => status == 'pending';
+  bool get approved => status == 'approved';
+
+  factory Payment.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
+    final d = doc.data() ?? const <String, dynamic>{};
+    return Payment(
+      id: doc.id,
+      fromId: d['fromId'] as String? ?? '',
+      toId: d['toId'] as String? ?? '',
+      fromUid: d['fromUid'] as String? ?? '',
+      toUid: d['toUid'] as String? ?? '',
+      amount: (d['amount'] as num?)?.toDouble() ?? 0,
+      status: d['status'] as String? ?? 'pending',
+      createdAtMs: (d['createdAtMs'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  Expense toExpense() => Expense(
+    id: id,
+    title: 'Payment',
+    amount: amount,
+    paidBy: fromId,
+    splitWith: [toId],
+    shares: {toId: amount},
+  );
+}
+
+List<Expense> withPayments(List<Expense> expenses, List<Payment> payments) => [
+  ...expenses,
+  for (final p in payments)
+    if (p.approved && p.amount > 0) p.toExpense(),
+];
