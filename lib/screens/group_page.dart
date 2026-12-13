@@ -32,7 +32,12 @@ class GroupPage extends StatefulWidget {
 }
 
 class _GroupPageState extends State<GroupPage> {
-  Scaffold shell(Widget body, {PreferredSizeWidget? bottom}) => Scaffold(
+  Scaffold shell(
+    Widget body, {
+    PreferredSizeWidget? bottom,
+    bool resizeForKeyboard = true,
+  }) => Scaffold(
+    resizeToAvoidBottomInset: resizeForKeyboard,
     appBar: AppBar(
       title: Text(widget.title, maxLines: 1, overflow: TextOverflow.fade, softWrap: false),
       bottom: bottom,
@@ -83,6 +88,7 @@ class _GroupPageState extends State<GroupPage> {
               length: 3,
               initialIndex: widget.initialTab.clamp(0, 2),
               child: shell(
+                resizeForKeyboard: false,
                 TabBarView(
                   children: [
                     GroupChatTab(group: group),

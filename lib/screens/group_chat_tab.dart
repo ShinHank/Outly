@@ -31,12 +31,22 @@ class GroupChatTab extends StatefulWidget {
 
 class _GroupChatTabState extends State<GroupChatTab> {
   final input = TextEditingController();
+  final focus = FocusNode();
   bool sending = false;
   late final Stream<List<ChatMessage>> messageStream =
       Cloud.instance.messages(widget.group.id);
 
   @override
+  void initState() {
+    super.initState();
+    focus.addListener(() {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
   void dispose() {
+    focus.dispose();
     input.dispose();
     super.dispose();
   }
@@ -113,8 +123,16 @@ class _GroupChatTabState extends State<GroupChatTab> {
     final group = widget.group;
     final canPost = group.canPost(me);
     final isOwner = group.ownerId == me;
-    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
-    return Column(
+    // The page Scaffold no longer resizes for the keyboard (that left a stale
+    // blank gap under the input on some phones after the keyboard closed).
+    // The keyboard height is applied here, and only while the field has focus.
+    final inset = focus.hasFocus ? MediaQuery.viewInsetsOf(context).bottom : 0.0;
+    final keyboardOpen = inset > 0;
+    return AnimatedPadding(
+      duration: const Duration(milliseconds: 120),
+      curve: Curves.easeOut,
+      padding: EdgeInsets.only(bottom: inset),
+      child: Column(
       children: [
         Flexible(child: PlacePollsPanel(group: group)),
         Expanded(
@@ -211,6 +229,8 @@ class _GroupChatTabState extends State<GroupChatTab> {
         if (canPost)
           SafeArea(
             top: false,
+            bottom: !keyboardOpen,
+            maintainBottomViewPadding: true,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
               child: Row(
@@ -218,6 +238,7 @@ class _GroupChatTabState extends State<GroupChatTab> {
                   Expanded(
                     child: TextField(
                       controller: input,
+                      focusNode: focus,
                       minLines: 1,
                       maxLines: 4,
                       maxLength: 1000,
@@ -257,6 +278,7 @@ class _GroupChatTabState extends State<GroupChatTab> {
             ),
           ),
       ],
+      ),
     );
   }
 }
