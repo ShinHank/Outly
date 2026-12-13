@@ -8,6 +8,7 @@ import '../core/conflicts.dart';
 import '../core/constants.dart';
 import '../core/format.dart';
 import '../models/cloud_models.dart';
+import '../models/expense.dart';
 import '../models/gala.dart';
 import '../models/location.dart';
 import '../models/participant.dart';
@@ -25,6 +26,7 @@ import '../widgets/auth_form.dart';
 import '../widgets/common.dart' show placeRow;
 import '../widgets/duo.dart';
 import '../widgets/mascot.dart';
+import '../widgets/payments_builder.dart';
 import '../widgets/shared_section.dart';
 import '../widgets/theme_menu.dart';
 import 'calendar_page.dart';
@@ -187,6 +189,7 @@ class _HomeScreenState extends State<HomeScreen> {
       gala,
       await store.participants(),
     );
+    await Cloud.instance.syncIdentities(gala, await store.participants());
     if (sent > 0 && mounted) {
       message(
         sent == 1
@@ -672,10 +675,6 @@ class _HomeScreenState extends State<HomeScreen> {
     final temperature = parts.length > 1 ? parts[1] : parts.firstOrNull ?? '';
     final condition = parts.isNotEmpty ? parts.first : '';
     final rain = parts.length > 2 ? parts[2] : null;
-    // Only what the user paid themselves, not the whole group's spending.
-    final spent = next.expenses
-        .where((e) => e.paidBy == hostId)
-        .fold<double>(0, (sum, e) => sum + e.amount);
     return DuoCard(
       padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 4),
       onTap: () => openDetail(next),
@@ -694,15 +693,58 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           Container(width: 2, height: 44, color: duo.border),
           Expanded(
-            child: quickCell(
-              Icons.account_balance_wallet_rounded,
-              spent > 0 ? money(spent) : 'No expenses',
-              spent > 0 ? 'You spent' : 'Expenses',
-              Duo.green,
+            child: PaymentsBuilder(
+              galaId: next.id,
+              builder: (context, payments) => expenseCell(next, payments),
             ),
           ),
         ],
       ),
+    );
+  }
+
+  Widget expenseCell(Gala next, List<Payment> payments) {
+    final transfers = settle(balances(withPayments(next.expenses, payments)));
+    String personName(String id) {
+      for (final person in people) {
+        if (person.id == id) {
+          return person.name.trim().isEmpty ? 'Someone' : person.name.trim();
+        }
+      }
+      return 'Someone';
+    }
+
+    final iOwe = transfers.where((t) => t.from == hostId).toList();
+    final owedToMe = transfers.where((t) => t.to == hostId).toList();
+    String expenseValue;
+    String expenseLabel;
+    if (iOwe.isNotEmpty) {
+      final total = iOwe.fold<double>(0, (sum, t) => sum + t.amount);
+      expenseValue = money(total);
+      expenseLabel = iOwe.length == 1
+          ? 'You owe ${personName(iOwe.first.to)}'
+          : 'You owe ${iOwe.length} people';
+    } else if (owedToMe.isNotEmpty) {
+      final total = owedToMe.fold<double>(0, (sum, t) => sum + t.amount);
+      expenseValue = money(total);
+      expenseLabel = owedToMe.length == 1
+          ? '${personName(owedToMe.first.from)} owes you'
+          : '${owedToMe.length} people owe you';
+    } else if (next.expenses.isNotEmpty) {
+      final spent = next.expenses
+          .where((e) => e.paidBy == hostId)
+          .fold<double>(0, (sum, e) => sum + e.amount);
+      expenseValue = spent > 0 ? money(spent) : 'Settled up';
+      expenseLabel = spent > 0 ? 'You spent' : 'All square';
+    } else {
+      expenseValue = 'No expenses';
+      expenseLabel = 'Expenses';
+    }
+    return quickCell(
+      Icons.account_balance_wallet_rounded,
+      expenseValue,
+      expenseLabel,
+      iOwe.isNotEmpty ? Duo.red : Duo.green,
     );
   }
 

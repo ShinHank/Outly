@@ -6,6 +6,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 
+import '../core/constants.dart';
 import '../core/geo.dart';
 import '../firebase_options.dart';
 import '../models/cloud_models.dart';
@@ -518,9 +519,93 @@ class Cloud {
     }
   }
 
+  CollectionReference<Map<String, dynamic>> _payments(String galaId) =>
+      _gala(galaId).collection('payments');
+
+  Stream<List<Payment>> payments(String galaId) {
+    if (!ready || uid == null) return Stream.value(const []);
+    return _payments(galaId)
+        .snapshots()
+        .map((snap) => snap.docs.map(Payment.fromDoc).toList())
+        .handleError((Object e) => debugPrint('[Outly Cloud] payments: $e'));
+  }
+
+  Future<void> requestPayment(
+    String galaId, {
+    required String fromId,
+    required String toId,
+    required String toUid,
+    required double amount,
+  }) async {
+    final me = uid;
+    if (me == null) return;
+    await _payments(galaId).add({
+      'fromId': fromId,
+      'toId': toId,
+      'fromUid': me,
+      'toUid': toUid,
+      'amount': amount,
+      'status': 'pending',
+      'createdAtMs': DateTime.now().millisecondsSinceEpoch,
+    });
+  }
+
+  Future<void> recordReceived(
+    String galaId, {
+    required String fromId,
+    required String toId,
+    required String fromUid,
+    required double amount,
+  }) async {
+    final me = uid;
+    if (me == null) return;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    await _payments(galaId).add({
+      'fromId': fromId,
+      'toId': toId,
+      'fromUid': fromUid,
+      'toUid': me,
+      'amount': amount,
+      'status': 'approved',
+      'createdAtMs': now,
+      'decidedAtMs': now,
+    });
+  }
+
+  Future<void> decidePayment(
+    String galaId,
+    String paymentId, {
+    required bool approve,
+  }) => _payments(galaId).doc(paymentId).update({
+    'status': approve ? 'approved' : 'declined',
+    'decidedAtMs': DateTime.now().millisecondsSinceEpoch,
+  });
+
+  Future<void> cancelPayment(String galaId, String paymentId) =>
+      _payments(galaId).doc(paymentId).delete();
+
+  Future<void> syncIdentities(Gala gala, List<Participant> people) async {
+    final me = uid;
+    if (me == null || !ready) return;
+    final who = await _identity();
+    final map = <String, dynamic>{
+      hostId: {'uid': me, 'name': who.name},
+      for (final p in people)
+        if (p.hasApp && gala.participantIds.contains(p.id))
+          p.id: {'uid': p.uid, 'name': p.name},
+    };
+    try {
+      await _gala(gala.id).update({'idMap': map});
+    } on FirebaseException catch (e) {
+      if (e.code != 'not-found' && e.code != 'permission-denied') {
+        debugPrint('[Outly Cloud] identity sync failed: ${e.code}');
+      }
+    }
+  }
+
   Future<void> stopGroup(String galaId) async {
     final ref = _gala(galaId);
-    for (final name in const ['messages', 'locations', 'placeVotes']) {
+    for (final name in const ['messages', 'locations', 'placeVotes', 'payments']) {
       while (true) {
         final snap = await ref.collection(name).limit(400).get();
         if (snap.docs.isEmpty) break;
