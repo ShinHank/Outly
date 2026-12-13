@@ -167,7 +167,16 @@ class _GroupChatTabState extends State<GroupChatTab>
       padding: EdgeInsets.only(bottom: inset),
       child: Column(
       children: [
-        Flexible(child: PlacePollsPanel(group: group)),
+        // Not Flexible: a flex sibling of the Expanded message list splits the
+        // free space with it, so an empty panel left half the screen blank and
+        // the input floated mid-screen. A max-height cap lets the panel size
+        // itself while the message list takes everything that's left.
+        ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(context).height * 0.4,
+          ),
+          child: PlacePollsPanel(group: group),
+        ),
         Expanded(
           child: StreamBuilder<List<ChatMessage>>(
             stream: messageStream,
